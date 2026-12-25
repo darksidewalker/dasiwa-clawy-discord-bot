@@ -77,7 +77,7 @@ DEFAULTS: dict[str, Any] = {
         "top_k": 64,
         "num_ctx": 4096,
         "num_thread": 6,
-        "num_predict": 120,
+        "num_predict": 1024,
         "timeout_seconds": 90,
         "think": False,
     },
@@ -169,7 +169,7 @@ PRESETS: dict[str, dict[str, Any]] = {
         "ollama": {
             "model": "qwen3.5:2b", "temperature": 0.75, "top_p": 0.95,
             "top_k": 40, "num_ctx": 2048, "num_thread": 4,
-            "num_predict": 120, "timeout_seconds": 120, "think": False,
+            "num_predict": 1024, "timeout_seconds": 120, "think": False,
         },
     },
     "gpu8": {

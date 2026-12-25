@@ -12,7 +12,7 @@ from core.config import Config, PRESETS, apply_preset
 def test_all_presets_exist_and_tune_ollama() -> None:
     assert set(PRESETS) == {"cpu", "gpu8", "gpu12", "gpu16"}
     expected = {
-        "cpu": ("qwen3.5:2b", 2048, 120),
+        "cpu": ("qwen3.5:2b", 2048, 1024),
         "gpu8": ("qwen3.5:9b", 8192, 256),
         "gpu12": ("qwen3.6:27b-q4_K_M", 16384, 320),
         "gpu16": ("qwen3.6:35b-a3b", 32768, 512),
