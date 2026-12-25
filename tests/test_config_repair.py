@@ -12,7 +12,7 @@ from core.config import Config, ensure_defaults
 def test_empty_config_gets_all_defaults() -> None:
     raw, added = ensure_defaults({})
     assert raw["llm"] == {"backend": "ollama"}
-    assert raw["ollama"]["model"] == "hermes3:3b"
+    assert raw["ollama"]["model"] == "qwen3.5:4b"
     assert raw["database"]["path"] == "data/bot.db"
     assert raw["vision"] == {"enabled": False, "max_bytes": 5 * 1024 * 1024}
     assert raw["chat"]["quiet_hours"]["start"] == "23:00"
@@ -39,7 +39,7 @@ def test_existing_values_are_never_overwritten() -> None:
 def test_none_and_scalar_sections_are_replaced() -> None:
     raw, added = ensure_defaults({"ollama": None, "database": "oops", "vision": 42})
     assert isinstance(raw["ollama"], dict)
-    assert raw["ollama"]["model"] == "hermes3:3b"
+    assert raw["ollama"]["model"] == "qwen3.5:4b"
     assert raw["database"]["path"] == "data/bot.db"
     assert raw["vision"]["enabled"] is False
     assert "ollama" in added and "database" in added and "vision" in added
@@ -75,7 +75,7 @@ def test_repair_cli_writes_only_when_something_missing(tmp_path, monkeypatch, ca
     assert "repaired" in out
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert data["guild_id"] == 7
-    assert data["ollama"]["model"] == "hermes3:3b"
+    assert data["ollama"]["model"] == "qwen3.5:4b"
     # Second run: nothing to do, file left as-is.
     before = path.read_text(encoding="utf-8")
     config_module._repair_cli()

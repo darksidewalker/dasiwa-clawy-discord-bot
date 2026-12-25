@@ -92,7 +92,7 @@ llm:
 # Tuned for persona chat (moods, 1-5 sentence replies) on CPU-only servers.
 # See README for model recommendations per hardware tier.
 ollama:
-  model: "hermes3:3b"       # The model identifier. Hermes 3 3B is optimized for steerability and RP.
+  model: "qwen3.5:4b"      # The model identifier. Qwen 3.5 4B: better default balance of quality and speed.
   temperature: 0.85         # Controls randomness. Adjust per model (for example 1.0 for Gemma 4).
   top_p: 0.95               # Nucleus sampling probability.
   top_k: 64                 # Limit sampling to the K most likely tokens.

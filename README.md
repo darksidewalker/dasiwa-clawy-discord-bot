@@ -128,14 +128,14 @@ Everything else has sensible defaults. See section 16 for the full reference.
 
 **Step 3 — pull an Ollama model:**
 ```bash
-ollama pull hermes3:3b
+ollama pull qwen3.5:4b
 ```
 See section 17 for model recommendations per hardware tier.
 
 Then make sure the model name in `config/config.yaml` matches:
 ```yaml
 ollama:
-  model: "hermes3:3b"
+  model: "qwen3.5:4b"
   temperature: 0.85
   num_ctx: 4096
   timeout_seconds: 60
@@ -1349,7 +1349,7 @@ ignored_channels:
 
 # ── Ollama ───────────────────────────────────────────────────────────
 ollama:
-  model: "hermes3:3b"          # model identifier
+  model: "qwen3.5:4b"          # model identifier
   temperature: 0.85            # randomness; adjust per model (e.g. 1.0 for Gemma 4)
   top_p: 0.95                  # nucleus sampling probability
   top_k: 64                    # limit sampling to K most likely tokens
@@ -1473,7 +1473,7 @@ should stay at 3B–4B. GPU users can comfortably go to 7B–8B and beyond.
 
 | Hardware                 | Suggested model       | Notes |
 |--------------------------|-----------------------|---|
-| CPU, ≤8 GB RAM           | `hermes3:3b`          | Default. Optimized for steerability and roleplay. |
+| CPU, ≤8 GB RAM           | `qwen3.5:4b`          | Default. Good quality/speed balance. |
 | CPU, 16 GB RAM           | `qwen3:4b`            | More coherent on long contexts. |
 | GPU, 8 GB VRAM           | `qwen3:8b`            | Best balance of personality and speed. |
 | GPU, 12+ GB VRAM         | `hermes3:8b` / `qwen3:14b` | Strong roleplay, slower on CPU. |

@@ -71,7 +71,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "llm": {"backend": "ollama"},
     "ollama": {
-        "model": "hermes3:3b",
+        "model": "qwen3.5:4b",
         "temperature": 0.85,
         "top_p": 0.95,
         "top_k": 64,
