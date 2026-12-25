@@ -23,8 +23,9 @@ def test_strata_payload_is_openai_shape_and_floors_max_tokens() -> None:
         {"role": "user", "content": "user"},
     ]
     # Reasoning tokens count against max_tokens; Ollama's 120 default
-    # would starve the answer, so Strata gets a 512 floor.
-    assert payload["max_tokens"] >= 512
+    # would starve the answer, so Strata gets a 1024 floor (long replies
+    # like a recipe would otherwise cut off mid-word).
+    assert payload["max_tokens"] >= 1024
     assert "think" not in payload
     assert isinstance(payload["top_k"], int)
     # config.yaml default is think: false, so effort defaults to none.

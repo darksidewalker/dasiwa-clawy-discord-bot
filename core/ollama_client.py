@@ -128,7 +128,7 @@ class StrataClient:
     - images as content parts with data: URLs, not a bare `images` list
     - reasoning comes back in `reasoning_content`, not inline
     - `max_tokens` counts reasoning tokens too, so the Ollama default
-      (120) would starve the answer: floor it at 512 here.
+      (120) would starve the answer: floor it at 1024 here.
     """
 
     def __init__(self) -> None:
@@ -200,7 +200,7 @@ class StrataClient:
             "temperature": CFG.strata_temperature,
             "top_p": CFG.strata_top_p,
             "top_k": CFG.strata_top_k,
-            "max_tokens": max(CFG.num_predict, 512),
+            "max_tokens": max(CFG.num_predict, 1024),
             "messages": [
                 {"role": "system", "content": system},
                 user_msg,

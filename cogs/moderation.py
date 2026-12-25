@@ -544,17 +544,24 @@ class ModerationCog(commands.Cog):
                 log.warning("chat fallback failed: %s", e)
             return
 
-        text = text[:1800]
-
+        # Split long replies into <=1800-char chunks instead of truncating
+        # mid-word (a recipe hit the old hard cap). First chunk keeps the
+        # reference + extras; continuations are plain follow-ups.
+        chunks = [text[i : i + 1800] for i in range(0, len(text), 1800)]
         try:
             await send_with_extras(
                 message.channel,
-                text,
+                chunks[0],
                 {},
                 cfg=CFG,
                 reference=message,
                 mention_author=False,
             )
+            for chunk in chunks[1:]:
+                await message.channel.send(
+                    chunk,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
         except discord.DiscordException as e:
             log.warning("chat reply failed: %s", e)
             return

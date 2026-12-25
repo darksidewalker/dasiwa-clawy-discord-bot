@@ -165,7 +165,7 @@ Notes:
   `high`/`xhigh`, unset = `!think` toggle), `STRATA_TOP_K`,
   `STRATA_TEMPERATURE`, `STRATA_TOP_P`, `STRATA_SEED`,
   `LLM_TIMEOUT_SECONDS` (default 180 for Strata — first request after
-  idle can take ~20 s to load). `max_tokens` is floored at 512 because
+  idle can take ~20 s to load). `max_tokens` is floored at 1024 because
   reasoning tokens count against the budget.
 - The `.lan` proxy uses a self-signed LAN CA, so TLS verification is
   off by default (`STRATA_SSL_VERIFY=1` to enable).
@@ -1563,7 +1563,7 @@ local runs apply it in memory on load. No preset = the shipped defaults
 (plus a preset) works — the preset's temperature/top_k feed Strata as the
 fallback, while the model and context come from the strata app itself
 (`STRATA_MODEL`, server-side 131072 ctx). `num_ctx`/`num_predict` are
-Ollama-only; Strata floors `max_tokens` at 512 and defaults to a 180 s
+Ollama-only; Strata floors `max_tokens` at 1024 and defaults to a 180 s
 timeout.
 
 **16+ GB / NAS:** a Strata app on TrueNAS (`qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated`)

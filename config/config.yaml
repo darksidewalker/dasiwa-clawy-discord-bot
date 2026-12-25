@@ -77,7 +77,7 @@ dynamic_mood: false
 # /v1 on the TrueNAS host, Qwen4-35B-A3B IQ3_XXS). Env LLM_BACKEND wins
 # over this value. temperature/top_p/num_predict below are shared by both;
 # num_ctx/num_thread are Ollama-only (Strata is server-side 131072 ctx).
-# Strata floors max_tokens at 512 because reasoning tokens count against
+# Strata floors max_tokens at 1024 because reasoning tokens count against
 # the budget. Container-side Strata variables (FAMILY, MODEL, CONTEXT,
 # PARALLEL, KV, DRAFTING, VISION) live on the strata app, not here.
 llm:
