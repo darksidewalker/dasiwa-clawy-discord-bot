@@ -13,9 +13,9 @@ def test_all_presets_exist_and_tune_ollama() -> None:
     assert set(PRESETS) == {"cpu", "gpu8", "gpu12", "gpu16"}
     expected = {
         "cpu": ("qwen3.5:2b", 2048, 120),
-        "gpu8": ("qwen3:8b", 8192, 256),
-        "gpu12": ("qwen3:14b", 16384, 320),
-        "gpu16": ("qwen3:14b", 32768, 512),
+        "gpu8": ("qwen3.5:9b", 8192, 256),
+        "gpu12": ("qwen3.6:27b-q4_K_M", 16384, 320),
+        "gpu16": ("qwen3.6:35b-a3b", 32768, 512),
     }
     for name, (model, ctx, predict) in expected.items():
         ollama = PRESETS[name]["ollama"]
@@ -40,7 +40,7 @@ def test_apply_preset_from_config_key_and_invalid_ignored(monkeypatch) -> None:
     monkeypatch.delenv("CLAWY_PRESET", raising=False)
     raw = {"preset": "gpu8"}
     assert apply_preset(raw) == "gpu8"
-    assert raw["ollama"]["model"] == "qwen3:8b"
+    assert raw["ollama"]["model"] == "qwen3.5:9b"
     assert apply_preset({"preset": "nope"}) is None
     assert apply_preset({}) is None
 
@@ -52,7 +52,7 @@ def test_load_applies_preset(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(config_module, "CONFIG_PATH", path)
     cfg = Config.load()
     assert cfg.guild_id == 7
-    assert cfg.model == "qwen3:14b"
+    assert cfg.model == "qwen3.6:27b-q4_K_M"
     assert cfg.num_ctx == 16384
 
 
@@ -65,7 +65,7 @@ def test_preset_cli_writes_file(tmp_path, monkeypatch, capsys) -> None:
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert data["guild_id"] == 7
     assert data["preset"] == "gpu8"
-    assert data["ollama"]["model"] == "qwen3:8b"
+    assert data["ollama"]["model"] == "qwen3.5:9b"
     assert data["ollama"]["num_ctx"] == 8192
     # Unknown preset is a no-op.
     config_module._preset_cli("nope")

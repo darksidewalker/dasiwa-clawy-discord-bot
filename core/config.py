@@ -155,10 +155,12 @@ def ensure_defaults(raw: Any) -> tuple[dict[str, Any], list[str]]:
 # the file for the keys they set, everything else (guild, personas,
 # moderation, ...) is untouched. Ollama models must be pulled first.
 #
-# cpu   — smallest possible working setup (2B, 2048 ctx, CPU-friendly)
-# gpu8  — 8 GB VRAM (8B, 8192 ctx)
-# gpu12 — 12 GB VRAM (14B, 16384 ctx)
-# gpu16 — 16+ GB VRAM (14B, 32768 ctx; also good for Strata, see README)
+# cpu   — smallest possible working setup (Qwen3.5 2B, 2048 ctx, CPU-friendly)
+# gpu8  — 8 GB VRAM (Qwen3.5 9B, 8192 ctx)
+# gpu12 — 12 GB VRAM (Qwen3.6 27B q4_K_M, 16384 ctx; weights spill to RAM)
+# gpu16 — 16+ GB VRAM (Qwen3.6 35B-A3B MoE, 3B active, 32768 ctx; spill to RAM)
+# The 27B/35B-A3B weights exceed the card, so Ollama offloads the rest to
+# system RAM — budget 16-32 GB RAM for gpu12/gpu16.
 PRESETS: dict[str, dict[str, Any]] = {
     "cpu": {
         "llm": {"backend": "ollama"},
@@ -171,7 +173,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gpu8": {
         "llm": {"backend": "ollama"},
         "ollama": {
-            "model": "qwen3:8b", "temperature": 0.85, "top_p": 0.95,
+            "model": "qwen3.5:9b", "temperature": 0.85, "top_p": 0.95,
             "top_k": 64, "num_ctx": 8192, "num_thread": 4,
             "num_predict": 256, "timeout_seconds": 60, "think": False,
         },
@@ -179,7 +181,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gpu12": {
         "llm": {"backend": "ollama"},
         "ollama": {
-            "model": "qwen3:14b", "temperature": 0.85, "top_p": 0.95,
+            "model": "qwen3.6:27b-q4_K_M", "temperature": 0.85, "top_p": 0.95,
             "top_k": 64, "num_ctx": 16384, "num_thread": 4,
             "num_predict": 320, "timeout_seconds": 90, "think": False,
         },
@@ -187,7 +189,7 @@ PRESETS: dict[str, dict[str, Any]] = {
     "gpu16": {
         "llm": {"backend": "ollama"},
         "ollama": {
-            "model": "qwen3:14b", "temperature": 0.9, "top_p": 0.95,
+            "model": "qwen3.6:35b-a3b", "temperature": 0.9, "top_p": 0.95,
             "top_k": 64, "num_ctx": 32768, "num_thread": 4,
             "num_predict": 512, "timeout_seconds": 120, "think": False,
         },

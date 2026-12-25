@@ -1224,7 +1224,7 @@ docstring of any specific command.
 | Command                            | Effect |
 |------------------------------------|---|
 | `!model`                           | Show current Ollama model. |
-| `!model <name>`                    | Switch model for the session — e.g. `!model qwen3:8b`. |
+| `!model <name>`                    | Switch model for the session — e.g. `!model qwen3.5:9b`. |
 | `!think`                           | Show current thinking state. |
 | `!think on` / `!think off`         | Toggle the model's reasoning trace. |
 | `!think reset`                     | Drop session override; use YAML value. |
@@ -1531,12 +1531,15 @@ gating are untouched.
 | Preset   | Hardware            | Model           | Context | Max tokens | Timeout |
 |----------|---------------------|-----------------|---------|------------|---------|
 | `cpu`    | CPU only, ≤8 GB RAM | `qwen3.5:2b`    | 2048    | 120        | 120 s   |
-| `gpu8`   | 8 GB VRAM           | `qwen3:8b`      | 8192    | 256        | 60 s    |
-| `gpu12`  | 12 GB VRAM          | `qwen3:14b`     | 16384   | 320        | 90 s    |
-| `gpu16`  | 16+ GB VRAM         | `qwen3:14b`     | 32768   | 512        | 120 s   |
+| `gpu8`   | 8 GB VRAM           | `qwen3.5:9b`    | 8192    | 256        | 60 s    |
+| `gpu12`  | 12 GB VRAM          | `qwen3.6:27b-q4_K_M` | 16384   | 320        | 90 s    |
+| `gpu16`  | 16+ GB VRAM         | `qwen3.6:35b-a3b` | 32768   | 512        | 120 s   |
 
 (`cpu` is the smallest possible working setup: 2B model, 2048-token context,
 4 threads, no thinking trace. Pull the model first: `ollama pull qwen3.5:2b`.)
+The 27B / 35B-A3B weights exceed the card, so Ollama offloads the rest to
+system RAM — budget 16–32 GB RAM for `gpu12`/`gpu16` (the 35B-A3B is an MoE:
+only 3B parameters are active per token).
 
 **How to select one** — any of these, env wins over the config key:
 

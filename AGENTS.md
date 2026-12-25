@@ -261,7 +261,7 @@ ignored_channels:    # Bot reads/writes nothing
   - "staff-only"
 
 ollama:
-  model: "qwen3:8b"
+  model: "qwen3.5:9b"
   temperature: 0.6
   num_ctx: 8192
   timeout_seconds: 45
