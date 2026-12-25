@@ -42,6 +42,114 @@ class RuntimeState:
     proactive_chance_override: float | None = None
 
 
+# Defaults for every setting the bot reads. Used to repair older or
+# partial config.yaml files: missing keys are added, existing values are
+# never overwritten. Values mirror the shipped config/config.yaml (and
+# the .get() fallbacks in the properties below, where they differ).
+DEFAULTS: dict[str, Any] = {
+    "guild_id": 0,
+    "owner_id": 0,
+    "log_channel_id": 0,
+    "command_prefix": "",
+    "respond_to_persona_name": False,
+    "dynamic_mood": False,
+    "mode": "chat_and_moderate",
+    "max_autonomous_timeout_seconds": 600,
+    "permissions": {"mod_roles": ["Moderator"]},
+    "protected_roles": ["Admin", "Moderator", "Owner"],
+    "ignored_channels": [],
+    "nsfw_channels": [],
+    "allowed_actions": ["reply", "delete", "warn", "timeout", "assign_role", "remove_role", "ignore"],
+    "database": {
+        "path": "data/bot.db",
+        "chat_keep_last_turns": 50,
+        "chat_context_turns": 5,
+        "chat_summary_enabled": True,
+        "chat_summary_keep_recent_turns": 12,
+        "chat_summary_batch_turns": 24,
+        "chat_summary_max_chars": 1400,
+    },
+    "llm": {"backend": "ollama"},
+    "ollama": {
+        "model": "hermes3:3b",
+        "temperature": 0.85,
+        "top_p": 0.95,
+        "top_k": 64,
+        "num_ctx": 4096,
+        "num_thread": 6,
+        "num_predict": 120,
+        "timeout_seconds": 90,
+        "think": False,
+    },
+    "moderation": {
+        "honeypot_enabled": False,
+        "honeypot_channel_id": 0,
+        "blocklist_enabled": False,
+        "blocklist_file": "config/blocklist.json",
+        "proactive_reply_cooldown_seconds": 300,
+        "proactive_reply_chance": 0.02,
+        "spam_threshold": 6,
+        "spam_window_seconds": 10,
+        "spam_strike_threshold": 3,
+        "spam_timeout_seconds": 600,
+        "mention_max": 4,
+        "mention_window_seconds": 30,
+        "mention_reset_seconds": 120,
+        "mention_timeout_seconds": 300,
+    },
+    "move": {"max_batch": 25, "post_notice": True},
+    "notify_user": {
+        "enabled": True, "dm": True, "channel_notice": True, "notice_seconds": 20,
+    },
+    "expressions": {
+        "enabled": True, "allow_reactions": True, "allow_stickers": True,
+        "allow_attachments": True, "prompt_limit": 30, "max_reactions_per_message": 3,
+    },
+    "triggers": {"enabled": True, "max_per_message": 1},
+    "vision": {"enabled": False, "max_bytes": 5 * 1024 * 1024},
+    "chat": {
+        "allowed_roles": [],
+        "quiet_hours": {"enabled": False, "start": "23:00", "end": "07:00", "timezone": "UTC"},
+    },
+}
+
+
+def ensure_defaults(raw: Any) -> tuple[dict[str, Any], list[str]]:
+    """Fill missing settings in *raw* from DEFAULTS, in place.
+
+    Existing values are never overwritten. A section that is missing,
+    None, or not a mapping is replaced by its defaults. An invalid
+    `mode` is reset to the default. Returns (raw, added) where *added*
+    lists dotted paths that were added or repaired.
+    """
+    import copy
+
+    if not isinstance(raw, dict):
+        raw = {}
+    added: list[str] = []
+
+    def _fill(section: dict[str, Any], defaults: dict[str, Any], prefix: str = "") -> None:
+        for key, default in defaults.items():
+            path = f"{prefix}{key}"
+            if isinstance(default, dict):
+                value = section.get(key)
+                if not isinstance(value, dict):
+                    section[key] = copy.deepcopy(default)
+                    added.append(path)
+                else:
+                    _fill(value, default, f"{path}.")
+            elif key not in section:
+                section[key] = copy.deepcopy(default)
+                added.append(path)
+
+    _fill(raw, DEFAULTS)
+    if raw.get("mode") not in VALID_MODES:
+        raw["mode"] = DEFAULTS["mode"]
+        if "mode" not in added:
+            added.append("mode")
+    return raw, added
+
+
 @dataclass
 class Config:
     raw: dict[str, Any] = field(default_factory=dict)
@@ -51,12 +159,14 @@ class Config:
     def load(cls) -> "Config":
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
+        raw, _ = ensure_defaults(raw)  # in-memory only; entrypoint persists
         return cls(raw=raw)
 
     def reload_yaml(self) -> None:
         """Re-read config.yaml from disk. Keeps runtime state untouched."""
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             self.raw = yaml.safe_load(f) or {}
+        self.raw, _ = ensure_defaults(self.raw)
 
     # ---- env ----
     @property
@@ -458,3 +568,32 @@ class Config:
 
 # Module-level singleton
 CFG = Config.load()
+
+
+def _repair_cli() -> None:
+    """`python3 -m core.config --repair`: add missing defaults to the
+    on-disk config.yaml (used by docker-entrypoint.sh at startup).
+    Writes only when something was added, so an up-to-date file keeps
+    its comments."""
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            raw = yaml.safe_load(f) or {}
+    except Exception as e:
+        print(f"[clawy] --repair: could not read {CONFIG_PATH} ({e})")
+        return
+    raw, added = ensure_defaults(raw)
+    if not added:
+        print("[clawy] config.yaml: all defaults present")
+        return
+    try:
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            yaml.safe_dump(raw, f, sort_keys=False, default_flow_style=False)
+    except Exception as e:
+        print(f"[clawy] --repair: config.yaml not writable ({e}) — defaults kept in memory only")
+        return
+    print(f"[clawy] config.yaml repaired, added: {', '.join(added)}")
+
+
+if __name__ == "__main__":
+    if "--repair" in __import__("sys").argv:
+        _repair_cli()

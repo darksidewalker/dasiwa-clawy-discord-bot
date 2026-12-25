@@ -239,6 +239,16 @@ PYEOF
 
 apply_env_overrides
 
+# ── Step 3b: repair older / partial config.yaml ──────────────────────
+# Adds defaults for settings this version knows about but an older
+# config.yaml (e.g. pre-Strata, no llm: section) is missing. Existing
+# values are never overwritten. Writes only when something was added,
+# so an up-to-date file keeps its comments. Read-only mounts just keep
+# the defaults in memory (core.config applies them on load anyway).
+if [ -f "${CONFIG_FILE}" ] && [ -w "${CONFIG_FILE}" ]; then
+    PYTHONPATH=/app python3 -m core.config --repair
+fi
+
 # ── Step 4: wait for DISCORD_TOKEN (non-blocking) ─────────────────────
 # A token is "missing" if unset, empty, or still a known placeholder.
 is_placeholder_token() {

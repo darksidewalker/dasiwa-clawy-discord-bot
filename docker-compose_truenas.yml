@@ -63,7 +63,7 @@ services:
       - OLLAMA_URL=http://192.168.1.x:11434
 
       # Override the model defined in config.yaml. Leave commented to
-      # use the file's value (default: qwen3.5:4b).
+      # use the file's value (default: hermes3:3b).
       # - OLLAMA_MODEL=qwen3.5:4b
 
       # ── Strata (optional): use the NAS Strata app instead of Ollama ──
