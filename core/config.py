@@ -290,7 +290,7 @@ class Config:
         return str(
             os.environ.get("STRATA_MODEL")
             or self.raw.get("llm", {}).get("model")
-            or "qwen4-35b-a3b-gsq-rco-iq3_xxs"
+            or "qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated"
         )
 
     # Per-request Strata variables (sent in _build_payload). The

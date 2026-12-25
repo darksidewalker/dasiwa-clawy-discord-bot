@@ -154,7 +154,7 @@ with one env var; everything else stays the same:
 LLM_BACKEND=strata
 STRATA_URL=https://strata.truenas.lan/v1   # key-less reverse proxy
 # or: STRATA_URL=http://192.168.0.250:30081/v1 + STRATA_API_KEY=<strata app's API_KEY>
-STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs   # must match the strata app's FAMILY+MODEL
+STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated   # uncensored; must match the strata app's FAMILY+MODEL
 ```
 
 Notes:
@@ -1387,7 +1387,7 @@ llm:
   # strata_url: "http://192.168.0.250:30081/v1"   # or https://strata.truenas.lan/v1
   # strata_api_key: ""                            # only for the :30081 port
   # ssl_verify: false                            # self-signed LAN CA
-  # model: "qwen4-35b-a3b-gsq-rco-iq3_xxs"
+  # model: "qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated"
   # timeout_seconds: 180
 
 # ── Ollama ───────────────────────────────────────────────────────────
@@ -1511,7 +1511,7 @@ OLLAMA_URL=http://localhost:11434
 # LLM_BACKEND=strata            # use Strata instead of Ollama (see §3.1)
 # STRATA_URL=https://strata.truenas.lan/v1
 # STRATA_API_KEY=
-# STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs
+# STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated  # uncensored
 ```
 
 > **Startup repair:** on container boot, the entrypoint applies env
@@ -1566,7 +1566,7 @@ fallback, while the model and context come from the strata app itself
 Ollama-only; Strata floors `max_tokens` at 512 and defaults to a 180 s
 timeout.
 
-**16+ GB / NAS:** a Strata app on TrueNAS (`qwen4-35b-a3b-gsq-rco-iq3_xxs`)
+**16+ GB / NAS:** a Strata app on TrueNAS (`qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated`)
 is the other good fit for big cards — see §3.1. If a model frequently
 breaks character or refuses persona prompts, it's almost always the
 model's safety filter — try a different model. `!model <name>` swaps

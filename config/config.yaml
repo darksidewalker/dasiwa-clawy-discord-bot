@@ -85,7 +85,7 @@ llm:
   # strata_url: "http://192.168.0.250:30081/v1"   # or https://strata.truenas.lan/v1
   # strata_api_key: ""                            # only needed for the :30081 port
   # ssl_verify: false                            # https proxy uses a self-signed LAN CA
-  # model: "qwen4-35b-a3b-gsq-rco-iq3_xxs"        # must match the strata app's FAMILY+MODEL
+  # model: "qwen4-35b-a3b-gsq-rco-iq3_xxs-abliterated"  # uncensored; must match the strata app's FAMILY+MODEL
   # timeout_seconds: 180
   # reasoning_effort: "none"                    # none/off/low/medium/high/xhigh; unset = !think toggle
   # top_k: 64                                   # per-request; unset = ollama.top_k
