@@ -4,7 +4,7 @@
 # and is already deprecated in 3.14/3.15 (see the DeprecationWarnings raised
 # from discord/client.py and discord/ext/commands/core.py).
 # aiohttp ships cp315 wheels, so no compiler is needed in either stage.
-FROM python:3.15-slim AS builder
+FROM python:3.15.3-slim AS builder
 
 WORKDIR /build
 
@@ -13,7 +13,7 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 
 
 # ── Runtime stage ─────────────────────────────────────────────────────
-FROM python:3.15-slim
+FROM python:3.15.3-slim
 
 # UID 568 = TrueNAS default apps user.
 # Also works on standard Docker/Podman (uid just won't map to a named system user,

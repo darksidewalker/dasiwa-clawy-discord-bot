@@ -26,7 +26,7 @@ echo  [OK] uv found: %UV_VER%
 :: ── Check Python ─────────────────────────────────────────────────────
 where python >nul 2>&1
 if errorlevel 1 (
-    echo  [ERROR] Python not found. Install Python 3.11+ from https://python.org
+    echo  [ERROR] Python not found. Install Python 3.13+ from https://python.org
     pause
     exit /b 1
 )
@@ -48,7 +48,7 @@ if errorlevel 1 (
 :: ── Create virtual environment ────────────────────────────────────────
 echo.
 echo  Creating virtual environment with uv...
-uv venv .venv --python 3.11
+uv venv .venv --python 3.13
 if errorlevel 1 (
     echo  [ERROR] Failed to create virtual environment.
     pause
@@ -66,6 +66,15 @@ if errorlevel 1 (
     exit /b 1
 )
 echo  [OK] All dependencies installed.
+
+:: Test runner too, so "python -m pytest" works right away (dev-only).
+uv pip install -r requirements-dev.txt --python .venv\Scripts\python.exe
+if errorlevel 1 (
+    echo  [ERROR] Dev dependency installation failed.
+    pause
+    exit /b 1
+)
+echo  [OK] Dev dependencies installed (pytest).
 
 :: ── Create data directory ────────────────────────────────────────────
 if not exist "data\" (

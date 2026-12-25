@@ -34,7 +34,7 @@ ok "uv found: $(uv --version)"
 
 # ── Check Python ─────────────────────────────────────────────────────
 if ! command -v python3 &>/dev/null; then
-    err "Python 3 not found. Install Python 3.11+ from https://python.org"
+    err "Python 3 not found. Install Python 3.13+ from https://python.org"
 fi
 PY_VER=$(python3 --version 2>&1)
 ok "Python found: $PY_VER"
@@ -50,7 +50,7 @@ fi
 # ── Create virtual environment ────────────────────────────────────────
 echo ""
 echo " Creating virtual environment with uv..."
-uv venv .venv --python 3.11 || err "Failed to create virtual environment."
+uv venv .venv --python 3.13 || err "Failed to create virtual environment."
 ok "Virtual environment created at .venv/"
 
 # ── Install dependencies ─────────────────────────────────────────────
@@ -59,6 +59,11 @@ echo " Installing dependencies from requirements.txt..."
 uv pip install -r requirements.txt --python .venv/bin/python \
     || err "Dependency installation failed."
 ok "All dependencies installed."
+
+# Test runner too, so `python -m pytest` works right away (dev-only).
+uv pip install -r requirements-dev.txt --python .venv/bin/python \
+    || err "Dev dependency installation failed."
+ok "Dev dependencies installed (pytest)."
 
 # ── Create data directory ────────────────────────────────────────────
 if [ ! -d "data" ]; then
