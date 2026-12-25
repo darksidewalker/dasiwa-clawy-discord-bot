@@ -1,6 +1,8 @@
 # Clawy — Autonomous Discord Bot
 
-An autonomous Discord bot powered by a locally-hosted Ollama model.
+An autonomous Discord bot powered by a locally-hosted LLM — Ollama by
+default, or the OpenAI-compatible Strata server on TrueNAS (see
+[Strata](#31-strata-optional-alternative-backend)).
 Clawy moderates your server, chats in a configurable persona, remembers users,
 moves messages between channels, hands out activity-based roles, and rate-limits
 people who spam her. Everything runs on your own machine — no cloud, no API
@@ -19,6 +21,7 @@ costs, no data leaving your server.
 1. [Requirements](#1-requirements)
 2. [Installation](#2-installation)
 3. [First-time configuration](#3-first-time-configuration)
+   - [Strata (optional alternative backend)](#31-strata-optional-alternative-backend)
 4. [Getting your Discord credentials](#4-getting-your-discord-credentials)
 5. [Inviting the bot](#5-inviting-the-bot)
 6. [Starting the bot](#6-starting-the-bot)
@@ -43,9 +46,9 @@ costs, no data leaving your server.
 
 ## 1. Requirements
 
-- Python 3.11+ (Docker image uses 3.12)
+- Python 3.13+ (installers create a 3.13 venv; Docker image uses `python:3.15.3-slim`)
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) — fast Python package manager (used by the installer)
-- [Ollama](https://ollama.com) — runs the local AI model
+- [Ollama](https://ollama.com) — runs the local AI model, **or** the Strata server on TrueNAS (optional alternative, see §3.1)
 - A Discord bot token (see section 4)
 
 Docker is also supported as a deployment path. See `DOCKER.md` and `QUICKSTART.md`
@@ -78,18 +81,16 @@ https://docs.astral.sh/uv/getting-started/installation/ and re-run the installer
 
 Pull the official image from Docker Hub or build locally:
 
-**Using pre-built image (recommended):**
+**Using pre-built image:**
 ```bash
-docker pull darksidewalker/dasiwa-clawy-discord-bot:1.9.9
+docker pull darksidewalker/dasiwa-clawy-discord-bot:latest
 cp .env.example .env
 $EDITOR .env            # paste DISCORD_TOKEN
 docker compose up -d clawy
 docker compose logs -f clawy
 ```
 
-Tags available: `1.9.9` (current release), `latest`
-
-**Building locally:**
+**Building locally (default in `docker-compose.yml`):**
 ```bash
 cp .env.example .env
 $EDITOR .env            # paste DISCORD_TOKEN
@@ -138,8 +139,37 @@ ollama:
   model: "qwen3.5:4b"
   temperature: 0.85
   num_ctx: 4096
-  timeout_seconds: 60
+  timeout_seconds: 90
 ```
+
+### 3.1 Strata (optional alternative backend)
+
+If a Strata app runs on your TrueNAS host (Qwen4-35B-A3B IQ3_XXS,
+`ghcr.io/niko1221/strata`), Clawy can use it instead of Ollama — same
+personas, moderation and chat, just a different HTTP endpoint. Switch
+with one env var; everything else stays the same:
+
+```yaml
+# docker-compose_truenas.yml / .env
+LLM_BACKEND=strata
+STRATA_URL=https://strata.truenas.lan/v1   # key-less reverse proxy
+# or: STRATA_URL=http://192.168.0.250:30081/v1 + STRATA_API_KEY=<strata app's API_KEY>
+STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs   # must match the strata app's FAMILY+MODEL
+```
+
+Notes:
+- Container-side Strata variables (`FAMILY`, `MODEL`, `CONTEXT`,
+  `PARALLEL`, `KV`, `DRAFTING`, `VISION`, `API_KEY`) belong to the
+  strata app, not Clawy; Clawy only consumes the model id and key.
+- Per-request: `STRATA_REASONING_EFFORT` (`none`/`off`/`low`/`medium`/
+  `high`/`xhigh`, unset = `!think` toggle), `STRATA_TOP_K`,
+  `STRATA_TEMPERATURE`, `STRATA_TOP_P`, `STRATA_SEED`,
+  `LLM_TIMEOUT_SECONDS` (default 180 for Strata — first request after
+  idle can take ~20 s to load). `max_tokens` is floored at 512 because
+  reasoning tokens count against the budget.
+- The `.lan` proxy uses a self-signed LAN CA, so TLS verification is
+  off by default (`STRATA_SSL_VERIFY=1` to enable).
+- Ollama stays the default; switching back is just `LLM_BACKEND=ollama`.
 
 ---
 
@@ -1300,7 +1330,8 @@ command_prefix: ""           # Prefix commands disabled; use slash commands.
 # Owner can always use all commands regardless. Entries can be role names
 # (case-insensitive) or numeric role IDs.
 permissions:
-  mod_roles: []              # e.g. ["Moderator"] or [123456789012345678]
+  mod_roles:
+    - "Moderator"            # role names (case-insensitive) or numeric IDs
                              # empty = falls back to manage_messages/manage_guild perms
 
 # ── Bot mode ─────────────────────────────────────────────────────────
@@ -1331,7 +1362,7 @@ nsfw_channels: []
 database:
   path: "data/bot.db"          # SQLite file (WAL mode), auto-created
   chat_keep_last_turns: 50     # max stored chat turns per user
-  chat_context_turns: 8        # how many past turns fed to the LLM per reply
+  chat_context_turns: 5        # how many past turns fed to the LLM per reply
   chat_summary_enabled: true   # compress older chat turns into chat_notes
   chat_summary_keep_recent_turns: 12  # raw turns kept fresh
   chat_summary_batch_turns: 24 # older turns compressed per pass
@@ -1347,6 +1378,18 @@ protected_roles:
 ignored_channels:
   - "staff-only"
 
+# ── LLM backend ──────────────────────────────────────────────────────
+# backend: ollama (default) or strata (OpenAI-compatible /v1, see §3.1).
+# Env LLM_BACKEND wins over this value. Per-request Strata overrides:
+# reasoning_effort, top_k, temperature, top_p, seed (unset = ollama.*).
+llm:
+  backend: "ollama"
+  # strata_url: "http://192.168.0.250:30081/v1"   # or https://strata.truenas.lan/v1
+  # strata_api_key: ""                            # only for the :30081 port
+  # ssl_verify: false                            # self-signed LAN CA
+  # model: "qwen4-35b-a3b-gsq-rco-iq3_xxs"
+  # timeout_seconds: 180
+
 # ── Ollama ───────────────────────────────────────────────────────────
 ollama:
   model: "qwen3.5:4b"          # model identifier
@@ -1355,8 +1398,8 @@ ollama:
   top_k: 64                    # limit sampling to K most likely tokens
   num_ctx: 4096                # context window in tokens
   num_thread: 6                # CPU threads (match physical cores)
-  num_predict: 320             # max tokens generated per response
-  timeout_seconds: 60          # API request timeout
+  num_predict: 120             # max tokens generated per response
+  timeout_seconds: 90          # API request timeout
   think: false                 # internal reasoning trace; false = faster
 
 # LLM output is plain text. Moderation accepts only a terminal
@@ -1364,6 +1407,8 @@ ollama:
 
 # ── Moderation ───────────────────────────────────────────────────────
 moderation:
+  honeypot_enabled: false                  # opt-in trap channel: any post → ban
+  honeypot_channel_id: 0                   # channel ID of the trap (0 = off)
   blocklist_enabled: false                 # opt-in zero-tolerance words
   blocklist_file: "config/blocklist.json"
 
@@ -1442,6 +1487,7 @@ chat:
   # Empty = everyone can chat. Non-empty = only members of these roles.
   allowed_roles:
     - "Member"
+    - "Inner Circle"
 
   # Quiet hours — suppress chat + proactive replies during a window.
   # Moderation, prefilter, blocklist, rate-limiting, role engine still run.
@@ -1462,7 +1508,16 @@ chat:
 ```
 DISCORD_TOKEN=your-bot-token
 OLLAMA_URL=http://localhost:11434
+# LLM_BACKEND=strata            # use Strata instead of Ollama (see §3.1)
+# STRATA_URL=https://strata.truenas.lan/v1
+# STRATA_API_KEY=
+# STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs
 ```
+
+> **Startup repair:** on container boot, the entrypoint applies env
+> overrides, then adds any missing defaults (e.g. a new `llm:` section
+> in an older `config.yaml`) without overwriting your values. Local runs
+> get the same defaults in memory via `core.config.ensure_defaults()`.
 
 ---
 
@@ -1477,6 +1532,7 @@ should stay at 3B–4B. GPU users can comfortably go to 7B–8B and beyond.
 | CPU, 16 GB RAM           | `qwen3:4b`            | More coherent on long contexts. |
 | GPU, 8 GB VRAM           | `qwen3:8b`            | Best balance of personality and speed. |
 | GPU, 12+ GB VRAM         | `hermes3:8b` / `qwen3:14b` | Strong roleplay, slower on CPU. |
+| NAS GPU (TrueNAS)        | Strata: `qwen4-35b-a3b-gsq-rco-iq3_xxs` | OpenAI-compatible; set `LLM_BACKEND=strata` (see §3.1). |
 
 If a model frequently breaks character or refuses persona prompts, it's almost
 always the model's safety filter — try a different model. `!model <name>` swaps
@@ -1487,41 +1543,54 @@ for the session.
 ## 18. File layout
 
 ```
-discord-bot/
-├── install.bat / install.sh         run once to set up the environment
+dasiwa-clawy-discord-bot/
+├── install.bat / install.sh         run once to set up the environment (Python 3.13 venv)
 ├── start.bat / start.sh             run every time to start the bot
 ├── main.py                          entry point (registers cogs)
-├── requirements.txt
+├── requirements.txt                 runtime deps (discord.py, aiohttp, PyYAML, python-dotenv)
+├── requirements-dev.txt             test deps (pytest)
 ├── .env.example                     copy to .env and fill in your token
-├── Dockerfile                       container image definition
+├── Dockerfile                       container image definition (python:3.15.3-slim)
+├── docker-entrypoint.sh             seeds config, applies env overrides, repairs defaults
 ├── docker-compose.yml               standard compose
-├── docker-compose.truenas.yml       TrueNAS-friendly variant
+├── docker-compose_truenas.yml       TrueNAS-friendly variant
 ├── DOCKER.md                        container deployment guide
 ├── QUICKSTART.md                    short install summary
+├── tests/                           pytest suite (python -m pytest)
 │
 ├── config/
-│   ├── config.yaml                  main configuration
+│   ├── config.yaml                  main configuration (repaired at startup)
 │   ├── personas.json                personas and moods
 │   ├── role_rules.json              activity-based role rules
+│   ├── emoji_mapping.json           expressive-output emoji mapping
+│   ├── media_pool.json              stickers / media pool
+│   ├── triggers.json                keyword → media triggers
 │   └── blocklist.json.example       optional zero-tolerance word list
 │
 ├── core/
-│   ├── config.py                    loads config.yaml + .env
+│   ├── config.py                    loads config.yaml + .env, repairs missing defaults
+│   ├── ollama_client.py             async LLM clients: Ollama + Strata (OpenAI-compatible)
+│   ├── chat_memory.py               chat history + summarisation
 │   ├── persona.py                   reads/writes personas.json
 │   ├── store.py                     SQLite layer (mod + chat + activity)
-│   ├── ollama_client.py             async Ollama HTTP client
 │   ├── prompts.py                   builds LLM system/user prompts
 │   ├── prefilter.py                 fast rule-based pre-filter
 │   ├── executor.py                  executes actions with guardrails
+│   ├── moderation_decision.py       parses/validates FINAL_DECISION output
 │   ├── tracking.py                  in-memory spam + mention rate limiters
-│   └── gating.py                    quiet-hours + chat allowlist helpers
+│   ├── gating.py                    quiet-hours + chat allowlist helpers
+│   ├── expressions.py / triggers.py reactions, stickers, keyword triggers
+│   ├── vision.py                    image attachment download for vision models
+│   └── health.py                    liveness heartbeat for the Docker healthcheck
 │
 ├── cogs/
 │   ├── _common.py                   CleanCommandCog base, ack / reply helpers
 │   ├── moderation.py                main on_message listener and chat router
-│   ├── admin.py                     all !commands
+│   ├── admin.py                     admin / control commands
+│   ├── slash.py                     Discord slash commands + context menus
 │   ├── members.py                   welcome on member join
 │   ├── move.py                      webhook-based message moving
+│   ├── purge.py                     !purge / !purgeuser / !purgethis
 │   ├── sleep.py                     !sleep / !wake with auto-wake timer
 │   └── roles.py                     activity-based role assignment engine
 │
@@ -1564,6 +1633,14 @@ restrictive model with `!model <name>` (see section 17).
 Increase `ollama.timeout_seconds`. On GPU setups, check `nvidia-smi` — if VRAM
 is full, the model spills to RAM and slows dramatically. Use a smaller
 quantization or smaller model.
+
+**`!diag` shows Strata not reachable / no reply on Strata.**
+Check `STRATA_URL` (use the host LAN IP or `strata.truenas.lan`, not
+`localhost`), that `STRATA_API_KEY` matches the strata app's `API_KEY`
+(for the `:30081` port), and that `STRATA_MODEL` matches the app's
+`FAMILY`+`MODEL` — `curl https://strata.truenas.lan/v1/models` lists the
+real id. First request after idle can take ~20 s; `LLM_TIMEOUT_SECONDS`
+defaults to 180 for Strata.
 
 **Strikes seem missing after restart.**
 Strikes are persisted in `data/bot.db`. Run `!strikes @user` to confirm. If the

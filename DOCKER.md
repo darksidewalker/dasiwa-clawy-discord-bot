@@ -43,8 +43,12 @@ Higher layers win. So you can:
 | `OWNER_ID` | Overrides `owner_id` in config.yaml |
 | `LOG_CHANNEL_ID` | Overrides `log_channel_id` in config.yaml |
 | `BOT_MODE` | Overrides `mode` (`moderate_only` / `chat_and_moderate` / `chat_only`) |
-| `OLLAMA_URL` | Tells the bot where Ollama lives |
-| `OLLAMA_MODEL` | Overrides `ollama.model` in config.yaml |
+| `OLLAMA_URL` | Tells the bot where Ollama lives (read directly from env, not written to YAML) |
+| `OLLAMA_MODEL`, `OLLAMA_TEMPERATURE`, `OLLAMA_TOP_P`, `OLLAMA_TOP_K` | Overrides under `ollama.*` in config.yaml |
+| `LLM_BACKEND` | `ollama` (default) or `strata` — switches the LLM backend |
+| `STRATA_URL`, `STRATA_API_KEY`, `STRATA_MODEL`, `STRATA_SSL_VERIFY` | Strata endpoint, key, model id, TLS verify (see README §3.1) |
+| `STRATA_REASONING_EFFORT`, `STRATA_TOP_K`, `STRATA_TEMPERATURE`, `STRATA_TOP_P`, `STRATA_SEED` | Per-request Strata variables (unset = derive from config / `!think`) |
+| `LLM_TIMEOUT_SECONDS` | LLM timeout; Strata default 180, Ollama default 90 |
 
 The entrypoint script merges these into `config.yaml` at boot. Values you
 don't set stay at whatever's in the file.
@@ -53,6 +57,12 @@ don't set stay at whatever's in the file.
 
 - **Missing config files?** The container copies baked-in defaults into the
   mounted config volume automatically. No pre-seeding needed.
+- **Older / partial `config.yaml`?** After env overrides, a repair pass
+  (`python3 -m core.config --repair`) adds defaults for settings this
+  version knows about but the file lacks — e.g. the `llm:` section in a
+  pre-Strata config. Existing values are never overwritten, and the file
+  is only rewritten when something was added. Local runs get the same
+  defaults in memory on load.
 - **Missing `DISCORD_TOKEN`?** The container **does not crash**. It logs a
   clear message and polls every 10 seconds for the token to appear (via env
   var or a `.env` dropped onto the volume). Once it appears, boot resumes —
@@ -146,7 +156,8 @@ preserved across rebuilds.
 - A Docker registry account (Docker Hub, GHCR, or a local registry)
 - A Linux or Mac machine to build and push the image from (TrueNAS can't
   build locally)
-- Ollama running somewhere reachable on your LAN
+- Ollama running somewhere reachable on your LAN — or a Strata app on the
+  NAS (set `LLM_BACKEND=strata`, see README §3.1)
 
 ### Setup (one-time)
 
@@ -216,7 +227,10 @@ Your config volume is mounted read-only. Either remove the `:ro` flag from
 the volume declaration, or pre-populate the volume with the exact
 `config.yaml` you want to use.
 
-**Bot can't reach Ollama** (`Ollama at ... is NOT reachable`)
+**Bot can't reach its LLM** (`Ollama`/`strata at ... is NOT reachable`)
+For Strata: check `STRATA_URL` (LAN IP or `strata.truenas.lan`, not
+`localhost`), `STRATA_API_KEY` vs the strata app's `API_KEY`, and that
+`STRATA_MODEL` matches its `FAMILY`+`MODEL` (`/v1/models` lists the real id).
 - You used `localhost` — change to the host LAN IP or `host.docker.internal`.
 - Ollama is bound only to `127.0.0.1` on the host. Start it with
   `OLLAMA_HOST=0.0.0.0 ollama serve` (or set that env var in its systemd unit)

@@ -6,9 +6,9 @@ This document is for autonomous AI agents (e.g., Cursor, Cline, Aider, Claude Co
 
 ## Project summary
 
-**Clawy** is an autonomous Discord moderation bot powered by local Ollama LLMs. It combines rule-based automation (Python) with AI judgment (Ollama) for moderation and chat.
+**Clawy** is an autonomous Discord moderation bot powered by a local LLM — Ollama by default, or the OpenAI-compatible Strata server on TrueNAS (`LLM_BACKEND=strata`, see README §3.1). It combines rule-based automation (Python) with AI judgment (Ollama/Strata) for moderation and chat.
 
-**Core principle:** Most features do NOT use the LLM. Only moderation judgment and chat use Ollama. Everything else is pure Python + SQLite + Discord API.
+**Core principle:** Most features do NOT use the LLM. Only moderation judgment and chat use the LLM backend. Everything else is pure Python + SQLite + Discord API. Config is repaired at startup (`core.config.ensure_defaults()` + entrypoint `--repair`): missing defaults are added, user values never overwritten.
 
 **Deployment target:** Can run headless without GPU. Ollama is optional — the bot degrades gracefully.
 
@@ -247,7 +247,7 @@ mode: "chat_and_moderate"  # moderate_only | chat_and_moderate | chat_only
 database:
   path: "data/bot.db"
   chat_keep_last_turns: 50
-  chat_context_turns: 8
+  chat_context_turns: 5
   chat_summary_enabled: true
   chat_summary_keep_recent_turns: 12
   chat_summary_batch_turns: 24
@@ -545,8 +545,8 @@ If LLM calls time out, increase `ollama.timeout_seconds` in config.
 
 ---
 
-**Last updated:** 2026-04-18  
-**Python version:** 3.12+ (Docker image uses python:3.12-slim)  
-**Discord.py version:** 2.x  
+**Last updated:** 2026-12-25  
+**Python version:** 3.13+ (installers), Docker image uses `python:3.15.3-slim`  
+**Discord.py version:** 2.7.1  
 **Recommended Ollama model (CPU):** qwen3.5:4b (2048 ctx, temp 0.75)  
 **Alternative tiny model:** qwen3.5:2b (for slower CPUs)
