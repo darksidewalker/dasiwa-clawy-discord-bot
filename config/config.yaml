@@ -67,6 +67,21 @@ dynamic_mood: false
 # ---- Persona is in config/personas.json ----
 # Edit that file to add/change personas. Or use !persona and !mood in chat.
 
+# ---- LLM backend ----
+# backend: ollama (default, native /api/chat) or strata (OpenAI-compatible
+# /v1 on the TrueNAS host, Qwen4-35B-A3B IQ3_XXS). Env LLM_BACKEND wins
+# over this value. temperature/top_p/num_predict below are shared by both;
+# top_k/num_ctx/num_thread/think are Ollama-only (Strata is server-side
+# 131072 ctx, reasoning comes back separately). Strata floors max_tokens
+# at 512 because reasoning tokens count against the budget.
+llm:
+  backend: "ollama"
+  # strata_url: "http://192.168.0.250:30081/v1"   # or https://strata.truenas.lan/v1
+  # strata_api_key: ""                            # only needed for the :30081 port
+  # ssl_verify: false                            # https proxy uses a self-signed LAN CA
+  # model: "qwen4-35b-a3b-gsq-rco-iq3_xxs"
+  # timeout_seconds: 180
+
 # ---- Ollama ----
 # Tuned for persona chat (moods, 1-5 sentence replies) on CPU-only servers.
 # See README for model recommendations per hardware tier.

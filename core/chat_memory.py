@@ -196,7 +196,7 @@ async def summarize_old_chat_turns(user_id: int) -> bool:
     try:
         summary = await asyncio.wait_for(
             OLLAMA.generate_text(system, user),
-            timeout=CFG.ollama_timeout + 2,
+            timeout=CFG.llm_timeout + 2,
         )
     except asyncio.TimeoutError:
         log.warning("chat summarization timed out")

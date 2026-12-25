@@ -70,6 +70,70 @@ class Config:
     def ollama_url(self) -> str:
         return os.environ.get("OLLAMA_URL", "http://localhost:11434").rstrip("/")
 
+    # ---- LLM backend (ollama | strata) ----
+    # Strata is the OpenAI-compatible server on the TrueNAS host
+    # (strata-truenas.yaml: port 30081, /v1). Ollama stays the default so
+    # existing setups are untouched; set LLM_BACKEND=strata (env) or
+    # llm.backend in config.yaml to switch. Both backends expose the same
+    # health()/generate_text() interface via core/ollama_client.py.
+    @property
+    def backend(self) -> str:
+        v = os.environ.get("LLM_BACKEND") or self.raw.get("llm", {}).get("backend") or "ollama"
+        v = str(v).strip().lower()
+        return v if v in ("ollama", "strata", "openai") else "ollama"
+
+    @property
+    def strata_url(self) -> str:
+        url = (
+            os.environ.get("STRATA_URL")
+            or self.raw.get("llm", {}).get("strata_url")
+            or "http://192.168.0.250:30081/v1"
+        )
+        url = str(url).rstrip("/")
+        # Strata speaks OpenAI at /v1; accept a bare host:port too.
+        if not url.endswith("/v1"):
+            url += "/v1"
+        return url
+
+    @property
+    def strata_api_key(self) -> str:
+        return str(os.environ.get("STRATA_API_KEY") or self.raw.get("llm", {}).get("strata_api_key") or "").strip()
+
+    @property
+    def strata_ssl_verify(self) -> bool:
+        """Verify the TLS cert of STRATA_URL. Default False: the
+        strata.truenas.lan proxy uses a self-signed LAN CA that Python
+        does not trust out of the box. Set STRATA_SSL_VERIFY=1 (or
+        llm.ssl_verify: true) if the CA is installed."""
+        v = os.environ.get("STRATA_SSL_VERIFY")
+        if v is None:
+            v = self.raw.get("llm", {}).get("ssl_verify")
+        if isinstance(v, bool):
+            return v
+        return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+    @property
+    def strata_model(self) -> str:
+        return str(
+            os.environ.get("STRATA_MODEL")
+            or self.raw.get("llm", {}).get("model")
+            or "qwen4-35b-a3b-gsq-rco-iq3_xxs"
+        )
+
+    @property
+    def llm_url(self) -> str:
+        """Base URL of the active backend (for logs / !diag)."""
+        return self.strata_url if self.backend != "ollama" else self.ollama_url
+
+    @property
+    def llm_timeout(self) -> int:
+        """Timeout for LLM calls. Strata loads lazily on first request
+        (observed ~20 s), so it gets a longer default than Ollama."""
+        v = self.raw.get("llm", {}).get("timeout_seconds")
+        if v is not None:
+            return int(v)
+        return 180 if self.backend != "ollama" else self.ollama_timeout
+
     # ---- discord basics ----
     @property
     def guild_id(self) -> int:
@@ -155,7 +219,11 @@ class Config:
     # ---- ollama ----
     @property
     def model(self) -> str:
-        return self.state.model_override or self.raw.get("ollama", {}).get("model", "qwen2.5:3b")
+        if self.state.model_override:
+            return self.state.model_override
+        if self.backend != "ollama":
+            return self.strata_model
+        return self.raw.get("ollama", {}).get("model", "qwen2.5:3b")
 
     @property
     def temperature(self) -> float:

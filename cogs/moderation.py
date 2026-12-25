@@ -428,7 +428,7 @@ class ModerationCog(commands.Cog):
             async with message.channel.typing():
                 raw_decision = await asyncio.wait_for(
                     OLLAMA.generate_text(system, user),
-                    timeout=CFG.ollama_timeout + 2,
+                    timeout=CFG.llm_timeout + 2,
                 )
         except asyncio.TimeoutError:
             log.warning("Ollama (mod classifier) timed out")
@@ -526,7 +526,7 @@ class ModerationCog(commands.Cog):
             async with message.channel.typing():
                 text = await asyncio.wait_for(
                     OLLAMA.generate_text(system, user_prompt, images=images),
-                    timeout=CFG.ollama_timeout + 2,
+                    timeout=CFG.llm_timeout + 2,
                 )
         except asyncio.TimeoutError:
             log.warning("Ollama (chat) timed out")

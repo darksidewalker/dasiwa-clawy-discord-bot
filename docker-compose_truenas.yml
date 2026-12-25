@@ -66,6 +66,16 @@ services:
       # use the file's value (default: qwen3.5:4b).
       # - OLLAMA_MODEL=qwen3.5:4b
 
+      # ── Strata (optional): use the NAS Strata app instead of Ollama ──
+      # Uncomment these three lines (and comment out OLLAMA_URL above)
+      # to switch. STRATA_URL/STRATA_API_KEY: use the :30081 port with
+      # the API_KEY set in the strata app, or the key-less reverse proxy
+      # https://strata.truenas.lan/v1. Same sampler settings apply.
+      # - LLM_BACKEND=strata
+      # - STRATA_URL=http://192.168.0.250:30081/v1
+      # - STRATA_API_KEY=
+      # - STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs
+
       # Bot mode: moderate_only | chat_and_moderate | chat_only
       # - BOT_MODE=chat_and_moderate
 

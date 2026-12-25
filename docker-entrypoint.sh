@@ -130,6 +130,7 @@ fi
 # Supported overrides:
 #   GUILD_ID, OWNER_ID, LOG_CHANNEL_ID  (integers)
 #   BOT_MODE                            (string: moderate_only | chat_and_moderate | chat_only)
+#   LLM_BACKEND, STRATA_URL, STRATA_API_KEY, STRATA_MODEL (nested under llm.*)
 #   OLLAMA_MODEL                        (string, nested under ollama.model)
 #
 # NOTE: OLLAMA_URL is read by core/config.py directly from the process env —
@@ -207,6 +208,11 @@ set_int("guild_id", "GUILD_ID")
 set_int("owner_id", "OWNER_ID")
 set_int("log_channel_id", "LOG_CHANNEL_ID")
 set_str("mode", "BOT_MODE")
+set_nested("llm", "backend", "LLM_BACKEND")
+set_nested("llm", "strata_url", "STRATA_URL")
+set_nested("llm", "strata_api_key", "STRATA_API_KEY")
+set_nested("llm", "model", "STRATA_MODEL")
+set_nested("llm", "timeout_seconds", "LLM_TIMEOUT_SECONDS", int)
 set_nested("ollama", "model", "OLLAMA_MODEL")
 set_nested("ollama", "temperature", "OLLAMA_TEMPERATURE", float)
 set_nested("ollama", "top_p", "OLLAMA_TOP_P", float)

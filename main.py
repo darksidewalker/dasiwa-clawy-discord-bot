@@ -67,10 +67,10 @@ def build_bot() -> commands.Bot:
         log.info("mode=%s", CFG.mode)
         healthy = await OLLAMA.health()
         if not healthy:
-            log.warning("Ollama at %s is NOT reachable. Rule-based moderation only.",
-                        CFG.ollama_url)
+            log.warning("%s at %s is NOT reachable. Rule-based moderation only.",
+                        CFG.backend, CFG.llm_url)
         else:
-            log.info("Ollama reachable. Using model '%s'.", CFG.model)
+            log.info("%s reachable. Using model '%s'.", CFG.backend, CFG.model)
 
     @bot.event
     async def on_disconnect() -> None:

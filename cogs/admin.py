@@ -476,7 +476,7 @@ class AdminCog(CleanCommandCog):
         latency_ms = int((time.time() - t0) * 1000)
         lines.append("__**Health**__")
         lines.append(
-            f"  Ollama: {'✅' if healthy else '❌'} `{CFG.ollama_url}` "
+            f"  {CFG.backend}: {'✅' if healthy else '❌'} `{CFG.llm_url}` "
             f"({latency_ms}ms)  ·  model `{CFG.model}`  ·  think {'on' if CFG.think else 'off'}"
         )
         bot_user = self.bot.user
@@ -1250,7 +1250,7 @@ class AdminCog(CleanCommandCog):
             async with ctx.channel.typing():
                 text = await asyncio.wait_for(
                     OLLAMA.generate_text(system, user_prompt),
-                    timeout=CFG.ollama_timeout + 10,
+                    timeout=CFG.llm_timeout + 10,
                 )
         except asyncio.TimeoutError:
             log.warning("!jumpin: Ollama timed out")
