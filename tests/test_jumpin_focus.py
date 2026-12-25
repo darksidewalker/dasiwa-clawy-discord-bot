@@ -29,10 +29,15 @@ def _ctx(interaction: MagicMock | None = None) -> MagicMock:
     return ctx
 
 
-def test_jumpin_focus_anchors_on_target_only() -> None:
+def test_jumpin_focus_uses_surrounding_context_but_marks_target() -> None:
     async def run() -> None:
         focus = _msg("TamashiiColle", "My cat girls hurt their tail doing something I can't say in the lobby channel!")
+        focus.id = 200
+        neighbour = _msg("pies", "Merry Christmas friends")
+        neighbour.id = 199
         ctx = _ctx()
+        # history(around=...) yields newest first; target must be marked.
+        ctx.channel.history = MagicMock(return_value=_async_iter([focus, neighbour]))
         cog = AdminCog(MagicMock())
         captured: dict = {}
 
@@ -45,13 +50,20 @@ def test_jumpin_focus_anchors_on_target_only() -> None:
              patch("cogs.admin.send_with_extras", AsyncMock()) as send:
             await cog.jumpin_focus(ctx, focus)
 
-        assert "TamashiiColle" in captured["user"]
-        assert "Merry Christmas" not in captured["user"]
-        assert "Do not mention, greet" in captured["user"]
+        assert ">>> TARGET TamashiiColle:" in captured["user"]
+        # Context is present, but only as context — no greeting theft.
+        assert "pies: Merry Christmas friends" in captured["user"]
+        assert "Do not mention, greet, wish" in captured["user"]
+        assert "Address only TamashiiColle" in captured["user"] or "address only" in captured["user"].lower()
         send.assert_awaited_once()
-        ctx.channel.history.assert_not_called()
+        ctx.channel.history.assert_called_once_with(around=200, limit=9)
 
     asyncio.run(run())
+
+
+async def _async_iter(items):
+    for item in items:
+        yield item
 
 
 def test_jumpin_focus_clears_thinking_placeholder() -> None:

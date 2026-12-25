@@ -1220,8 +1220,8 @@ class AdminCog(CleanCommandCog):
     async def jumpin_focus(self, ctx: commands.Context, focus: discord.Message) -> None:
         """Jump in on ONE specific message (context-menu entry point).
 
-        Unlike !jumpin, this anchors on `focus` only — the model must
-        not borrow greetings/topics from other people's messages."""
+        Surrounding messages are shown for context, but the model must
+        react to `focus` only — not borrow greetings/topics from others."""
         await self._do_jumpin(ctx, 1, focus=focus)
 
     async def _do_jumpin(
@@ -1238,9 +1238,22 @@ class AdminCog(CleanCommandCog):
             return
 
         if focus is not None:
-            # Anchor on the right-clicked message only — no history scan,
-            # so a neighbour's "Merry Christmas" can't be wished to this person.
-            msgs = [focus] if focus.content.strip() and not focus.author.bot else []
+            # Anchor on the right-clicked message, but fetch a few
+            # surrounding messages for context (marked, see prompt below).
+            msgs = []
+            try:
+                async for m in ctx.channel.history(around=focus.id, limit=9):
+                    if m.author.bot or not m.content.strip():
+                        continue
+                    if CFG.command_prefix and m.content.startswith(CFG.command_prefix):
+                        continue
+                    msgs.append(m)
+            except discord.DiscordException as e:
+                log.warning("!jumpin: failed to read focus context: %s", e)
+                msgs = [focus] if focus.content.strip() and not focus.author.bot else []
+            if not any(m.id == focus.id for m in msgs):
+                msgs.append(focus)
+            msgs.sort(key=lambda m: m.id)  # oldest first
         else:
             # Fetch recent messages
             msgs = []
@@ -1248,7 +1261,7 @@ class AdminCog(CleanCommandCog):
                 async for m in ctx.channel.history(limit=count + 5):
                     if m.author.bot:
                         continue
-                    if m.content.startswith(CFG.command_prefix):
+                    if CFG.command_prefix and m.content.startswith(CFG.command_prefix):
                         continue
                     if not m.content.strip():
                         continue
@@ -1279,13 +1292,21 @@ class AdminCog(CleanCommandCog):
         )
 
         if focus is not None:
+            context_lines = "\n".join(
+                (f">>> TARGET {m.author.display_name}: {m.content[:300]}"
+                 if m.id == focus.id
+                 else f"{m.author.display_name}: {m.content[:300]}")
+                for m in msgs
+            )
             user_prompt = (
-                f"React to THIS specific message by {focus.author.display_name} "
+                f"React to the TARGET message by {focus.author.display_name} "
                 f"in #{ctx.channel.name}, in character — witty, on-topic, and true "
-                f"to your persona. Address only {focus.author.display_name} about "
-                f"what THEY said. Do not mention, greet, or wish anything to anyone "
-                f"else, and do not borrow topics from other messages.\n\n"
-                f"{focus.author.display_name}: {focus.content[:300]}"
+                f"to your persona. The other messages are surrounding context only: "
+                f"use them to understand the situation, but address only "
+                f"{focus.author.display_name} about what THEY said. Do not mention, "
+                f"greet, wish, or quote anyone else, and do not adopt another "
+                f"person's greeting, topic, or wording.\n\n"
+                f"{context_lines}"
             )
         else:
             user_prompt = (
