@@ -13,6 +13,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.prompts import build_chat_system_prompt
 
 
+def test_chat_prompt_states_reply_budget() -> None:
+    prompt = build_chat_system_prompt(is_owner=False, structured_output=False)
+    assert "900 characters" in prompt
+    assert "1800 characters" in prompt
+    assert "3400 characters" in prompt
+
+
 def test_owner_does_not_override_persona_with_submission() -> None:
     with patch("core.prompts.PERSONAS.render", return_value="Tone: stern and independent."):
         prompt = build_chat_system_prompt(is_owner=True, owner_name="Alex", structured_output=False)

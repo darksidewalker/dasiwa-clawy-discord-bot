@@ -93,7 +93,11 @@ def build_chat_system_prompt(
         "asks a question, answer it with substance. When they want to "
         "chat, engage naturally. Stay in character throughout.\n"
         "Match reply length to the message and the active persona. A brief reaction "
-        "can be one sentence; go longer only when the topic needs it. Never pad.\n"
+        "can be one sentence; go longer only when the topic needs it. Never pad. "
+        "Budget: aim for at most about 900 characters; a long answer (e.g. a recipe) "
+        "may go up to about 1800 characters and will be split into follow-up messages "
+        "if needed, but never go past about 3400 characters — finish the thought "
+        "before the limit instead of trailing off mid-sentence.\n"
         f"{output_rule}"
     )
 
