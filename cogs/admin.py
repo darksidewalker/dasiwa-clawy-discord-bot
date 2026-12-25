@@ -1215,31 +1215,50 @@ class AdminCog(CleanCommandCog):
           !jumpin        — react to the last 5 messages
           !jumpin 10     — react to the last 10 messages (max 20)
         """
-        count = max(1, min(count, 20))  # clamp 1-20
+        await self._do_jumpin(ctx, max(1, min(count, 20)), focus=None)
 
+    async def jumpin_focus(self, ctx: commands.Context, focus: discord.Message) -> None:
+        """Jump in on ONE specific message (context-menu entry point).
+
+        Unlike !jumpin, this anchors on `focus` only — the model must
+        not borrow greetings/topics from other people's messages."""
+        await self._do_jumpin(ctx, 1, focus=focus)
+
+    async def _do_jumpin(
+        self,
+        ctx: commands.Context,
+        count: int,
+        *,
+        focus: discord.Message | None = None,
+    ) -> None:
         # NOTE: cog_before_invoke already deleted the !jumpin command message
 
         if not await OLLAMA.health():
             await ack(ctx, "❌ Ollama is not reachable.")
             return
 
-        # Fetch recent messages
-        msgs: list[discord.Message] = []
-        try:
-            async for m in ctx.channel.history(limit=count + 5):
-                if m.author.bot:
-                    continue
-                if m.content.startswith(CFG.command_prefix):
-                    continue
-                if not m.content.strip():
-                    continue
-                msgs.append(m)
-                if len(msgs) >= count:
-                    break
-        except discord.DiscordException as e:
-            log.warning("!jumpin: failed to read history: %s", e)
-            await ack(ctx, "❌ Cannot read channel history.")
-            return
+        if focus is not None:
+            # Anchor on the right-clicked message only — no history scan,
+            # so a neighbour's "Merry Christmas" can't be wished to this person.
+            msgs = [focus] if focus.content.strip() and not focus.author.bot else []
+        else:
+            # Fetch recent messages
+            msgs = []
+            try:
+                async for m in ctx.channel.history(limit=count + 5):
+                    if m.author.bot:
+                        continue
+                    if m.content.startswith(CFG.command_prefix):
+                        continue
+                    if not m.content.strip():
+                        continue
+                    msgs.append(m)
+                    if len(msgs) >= count:
+                        break
+            except discord.DiscordException as e:
+                log.warning("!jumpin: failed to read history: %s", e)
+                await ack(ctx, "❌ Cannot read channel history.")
+                return
 
         if not msgs:
             await ack(ctx, "No recent messages to react to.")
@@ -1259,12 +1278,22 @@ class AdminCog(CleanCommandCog):
             structured_output=False,
         )
 
-        user_prompt = (
-            f"You are watching this conversation in #{ctx.channel.name} and decide to jump in "
-            f"unprompted, in character — witty, on-topic, and true to your persona. "
-            f"Do not address any one person specifically unless it feels natural.\n\n"
-            f"Recent messages:\n{convo}"
-        )
+        if focus is not None:
+            user_prompt = (
+                f"React to THIS specific message by {focus.author.display_name} "
+                f"in #{ctx.channel.name}, in character — witty, on-topic, and true "
+                f"to your persona. Address only {focus.author.display_name} about "
+                f"what THEY said. Do not mention, greet, or wish anything to anyone "
+                f"else, and do not borrow topics from other messages.\n\n"
+                f"{focus.author.display_name}: {focus.content[:300]}"
+            )
+        else:
+            user_prompt = (
+                f"You are watching this conversation in #{ctx.channel.name} and decide to jump in "
+                f"unprompted, in character — witty, on-topic, and true to your persona. "
+                f"Do not address any one person specifically unless it feels natural.\n\n"
+                f"Recent messages:\n{convo}"
+            )
 
         try:
             async with ctx.channel.typing():
@@ -1292,6 +1321,15 @@ class AdminCog(CleanCommandCog):
         except discord.DiscordException as e:
             log.warning("!jumpin send failed: %s", e)
             await ack(ctx, f"❌ Send failed: {type(e).__name__}")
+            return
+        # Slash/context-menu calls defer an ephemeral response first; the
+        # channel send above never replaces it, so Discord would leave a
+        # "Clawy is thinking…" placeholder behind. Close it with a followup.
+        if ctx.interaction is not None:
+            try:
+                await ctx.interaction.followup.send("Jumped in.", ephemeral=True)
+            except discord.DiscordException:
+                pass
 
 async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(AdminCog(bot))

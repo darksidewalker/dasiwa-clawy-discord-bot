@@ -485,7 +485,16 @@ class SlashCog(commands.Cog):
         if interaction.channel_id != message.channel.id:
             await interaction.response.send_message("Message channel mismatch.", ephemeral=True)
             return
-        await self._run(interaction, "jumpin", 5, admin=True)
+        # Anchor on the right-clicked message, not the last 5 messages —
+        # otherwise the model borrows greetings/topics from neighbours.
+        context = await self._context(interaction, admin=True)
+        if context is None:
+            return
+        admin_cog = self.bot.get_cog("AdminCog")
+        if admin_cog is None:
+            await interaction.followup.send("Admin cog unavailable.", ephemeral=True)
+            return
+        await admin_cog.jumpin_focus(context, message)
 
     async def delete_message(self, interaction: discord.Interaction, message: discord.Message) -> None:
         context = await self._context(interaction, admin=False)
