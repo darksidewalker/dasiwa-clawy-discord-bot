@@ -59,6 +59,26 @@ def _target_is_above_actor(actor: discord.abc.User, target: discord.abc.User, gu
     return False
 
 
+def _mask_id(value: int) -> str:
+    """Obfuscate a Discord ID for !diag: first 4 + last 4 digits only."""
+    s = str(value)
+    return f"{s[:4]}…{s[-4:]}" if len(s) > 8 else "***"
+
+
+def _mask_url(url: str) -> str:
+    """Obfuscate a backend URL for !diag: keep scheme + path, mask the host.
+    e.g. https://strata.truenas.lan/v1 -> https://***.lan/v1"""
+    try:
+        from urllib.parse import urlsplit
+
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+        suffix = "." + host.rsplit(".", 1)[-1] if "." in host else ""
+        return f"{parts.scheme}://***{suffix}{parts.path}"
+    except Exception:
+        return "***"
+
+
 class AdminCog(CleanCommandCog):
     def __init__(self, bot: commands.Bot) -> None:
         self.bot = bot
@@ -476,7 +496,7 @@ class AdminCog(CleanCommandCog):
         latency_ms = int((time.time() - t0) * 1000)
         lines.append("__**Health**__")
         lines.append(
-            f"  {CFG.backend}: {'✅' if healthy else '❌'} `{CFG.llm_url}` "
+            f"  {CFG.backend}: {'✅' if healthy else '❌'} `{_mask_url(CFG.llm_url)}` "
             f"({latency_ms}ms)  ·  model `{CFG.model}`  ·  think {'on' if CFG.think else 'off'}"
         )
         bot_user = self.bot.user
@@ -490,9 +510,9 @@ class AdminCog(CleanCommandCog):
         if CFG.log_channel_id and ctx.guild:
             log_ch = ctx.guild.get_channel(CFG.log_channel_id)
             if log_ch is None:
-                log_ch_status = f"❌ id `{CFG.log_channel_id}` not found in this guild"
+                log_ch_status = f"❌ id `{_mask_id(CFG.log_channel_id)}` not found in this guild"
             elif not isinstance(log_ch, discord.TextChannel):
-                log_ch_status = f"❌ id `{CFG.log_channel_id}` is not a text channel"
+                log_ch_status = f"❌ id `{_mask_id(CFG.log_channel_id)}` is not a text channel"
             else:
                 me = ctx.guild.me
                 can_send = me is not None and log_ch.permissions_for(me).send_messages
@@ -506,17 +526,17 @@ class AdminCog(CleanCommandCog):
             db_path = Path(CFG.db_path)
             if db_path.exists():
                 size_mb = db_path.stat().st_size / (1024 * 1024)
-                lines.append(f"  Database: ✅ `{CFG.db_path}` ({size_mb:.1f} MB)")
+                lines.append(f"  Database: ✅ `{db_path.name}` ({size_mb:.1f} MB)")
             else:
-                lines.append(f"  Database: ⚠️ `{CFG.db_path}` (will be created on first write)")
+                lines.append(f"  Database: ⚠️ `{db_path.name}` (will be created on first write)")
         except Exception as e:
-            lines.append(f"  Database: ❌ `{CFG.db_path}` ({e})")
+            lines.append(f"  Database: ❌ `{Path(CFG.db_path).name}` ({e})")
 
         # ─── 2. Identity & state ─────────────────────────────────────
         lines.append("")
         lines.append("__**Identity & state**__")
         you_ok = "✅ match" if ctx.author.id == CFG.owner_id else "❌ NOT owner"
-        lines.append(f"  Owner: `{CFG.owner_id}`  ·  you `{ctx.author.id}` ({you_ok})")
+        lines.append(f"  Owner: `{_mask_id(CFG.owner_id)}`  ·  you `{_mask_id(ctx.author.id)}` ({you_ok})")
         lines.append(
             f"  Persona: `{PERSONAS.active_key}` / mood `{PERSONAS.active_mood}`  "
             f"·  dynamic mood {'on' if CFG.dynamic_mood else 'off'}"
