@@ -29,6 +29,23 @@ def _ctx(interaction: MagicMock | None = None) -> MagicMock:
     return ctx
 
 
+def _history_like_discord(items, captured: dict | None = None):
+    """A history() stub that validates arguments like real discord.py.
+
+    discord.py's _around_strategy does `around_id = around.id if around
+    else None` — so `around` must be a Message-like object, and passing the
+    raw int id raises AttributeError: 'int' object has no attribute 'id'.
+    This stub reproduces that contract so the regression cannot slip back in.
+    """
+    def _history(*, limit=100, before=None, after=None, around=None, **kw):
+        if captured is not None:
+            captured["around"] = around
+        if around is not None:
+            _ = around.id  # AttributeError for an int, exactly like discord.py
+        return _async_iter(items)
+    return _history
+
+
 def test_jumpin_focus_uses_surrounding_context_but_marks_target() -> None:
     async def run() -> None:
         focus = _msg("TamashiiColle", "My cat girls hurt their tail doing something I can't say in the lobby channel!")
@@ -37,7 +54,8 @@ def test_jumpin_focus_uses_surrounding_context_but_marks_target() -> None:
         neighbour.id = 199
         ctx = _ctx()
         # history(around=...) yields newest first; target must be marked.
-        ctx.channel.history = MagicMock(return_value=_async_iter([focus, neighbour]))
+        seen: dict = {}
+        ctx.channel.history = MagicMock(side_effect=_history_like_discord([focus, neighbour], seen))
         cog = AdminCog(MagicMock())
         captured: dict = {}
 
@@ -56,7 +74,33 @@ def test_jumpin_focus_uses_surrounding_context_but_marks_target() -> None:
         assert "Do not mention, greet, wish" in captured["user"]
         assert "Address only TamashiiColle" in captured["user"] or "address only" in captured["user"].lower()
         send.assert_awaited_once()
-        ctx.channel.history.assert_called_once_with(around=200, limit=9)
+        # around must be the focus Message object — not focus.id (an int).
+        ctx.channel.history.assert_called_once_with(around=focus, limit=9)
+        assert seen["around"] is focus
+
+
+def test_jumpin_focus_around_int_regression() -> None:
+    """Regression: history(around=<int>) crashes in real discord.py.
+
+    The old code passed around=focus.id; discord.py reads around.id on the
+    argument, so an int raised AttributeError and the context-menu command
+    died silently after the ephemeral defer. This pins the contract.
+    """
+    async def run() -> None:
+        focus = _msg("TamashiiColle", "Hello!")
+        focus.id = 200
+        ctx = _ctx()
+        ctx.channel.history = MagicMock(side_effect=_history_like_discord([focus]))
+        cog = AdminCog(MagicMock())
+        with patch("cogs.admin.OLLAMA.health", AsyncMock(return_value=True)), \
+             patch("cogs.admin.OLLAMA.generate_text", AsyncMock(return_value="Hi!")), \
+             patch("cogs.admin.send_with_extras", AsyncMock()):
+            await cog.jumpin_focus(ctx, focus)
+        # If the code ever passes an int again, the stub raises AttributeError
+        # and this test fails instead of the command dying in production.
+        assert ctx.channel.history.call_args.kwargs["around"] is focus
+
+    asyncio.run(run())
 
     asyncio.run(run())
 

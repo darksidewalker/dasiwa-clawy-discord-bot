@@ -92,6 +92,16 @@ def build_bot() -> commands.Bot:
         log.exception("application command failed", exc_info=error)
         if not interaction.response.is_done():
             await interaction.response.send_message("Command failed. Check bot logs.", ephemeral=True)
+        else:
+            # Already deferred (e.g. slash/context-menu _context deferred
+            # before the crash) — without this followup the user sees nothing
+            # but a stuck "thinking…" placeholder. Give them the error too.
+            try:
+                await interaction.followup.send(
+                    "Command failed. Check bot logs.", ephemeral=True
+                )
+            except discord.DiscordException:
+                pass
 
     @bot.event
     async def on_command_error(ctx: commands.Context, error: Exception) -> None:

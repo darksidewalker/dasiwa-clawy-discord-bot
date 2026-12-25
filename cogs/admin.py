@@ -1242,7 +1242,10 @@ class AdminCog(CleanCommandCog):
             # surrounding messages for context (marked, see prompt below).
             msgs = []
             try:
-                async for m in ctx.channel.history(around=focus.id, limit=9):
+                # discord.py's history(around=...) reads around.id itself —
+                # it must be the Message object, not the int id (passing the
+                # int raises AttributeError: 'int' object has no attribute 'id').
+                async for m in ctx.channel.history(around=focus, limit=9):
                     if m.author.bot or not m.content.strip():
                         continue
                     if CFG.command_prefix and m.content.startswith(CFG.command_prefix):
