@@ -58,6 +58,10 @@ services:
       # Private channel ID for moderation logs. 0 = disabled.
       - LOG_CHANNEL_ID=0
 
+      # Hardware preset: cpu (smallest) | gpu8 (8 GB) | gpu12 (12 GB) |
+      # gpu16 (16+ GB). Sets ollama.*/llm.* tuning; see README §17.
+      # - CLAWY_PRESET=cpu
+
       # Where your Ollama runs. MUST be your TrueNAS host's LAN IP,
       # NOT localhost (containers can't reach the host via localhost).
       - OLLAMA_URL=http://192.168.1.x:11434

@@ -49,6 +49,7 @@ Higher layers win. So you can:
 | `STRATA_URL`, `STRATA_API_KEY`, `STRATA_MODEL`, `STRATA_SSL_VERIFY` | Strata endpoint, key, model id, TLS verify (see README §3.1) |
 | `STRATA_REASONING_EFFORT`, `STRATA_TOP_K`, `STRATA_TEMPERATURE`, `STRATA_TOP_P`, `STRATA_SEED` | Per-request Strata variables (unset = derive from config / `!think`) |
 | `LLM_TIMEOUT_SECONDS` | LLM timeout; Strata default 180, Ollama default 90 |
+| `CLAWY_PRESET` | Hardware preset: `cpu` / `gpu8` / `gpu12` / `gpu16` (README §17) |
 
 The entrypoint script merges these into `config.yaml` at boot. Values you
 don't set stay at whatever's in the file.

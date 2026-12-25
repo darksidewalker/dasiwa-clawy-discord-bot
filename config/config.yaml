@@ -1,3 +1,8 @@
+# ---- Hardware preset (optional) ----
+# cpu | gpu8 | gpu12 | gpu16 — sets ollama.*/llm.* tuning for your
+# hardware (see README §17). Env CLAWY_PRESET wins over this key.
+# preset: "cpu"
+
 # ---- Discord ----
 guild_id: 0                  # REQUIRED: right-click your server -> Copy Server ID (dev mode)
 owner_id: 0                  # REQUIRED: your Discord user ID — the bot will never act on you

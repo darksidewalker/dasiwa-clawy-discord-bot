@@ -249,6 +249,15 @@ if [ -f "${CONFIG_FILE}" ] && [ -w "${CONFIG_FILE}" ]; then
     PYTHONPATH=/app python3 -m core.config --repair
 fi
 
+# ── Step 3c: apply hardware preset (CLAWY_PRESET) ────────────────────
+# cpu | gpu8 | gpu12 | gpu16 — writes ollama.*/llm.* tuning into
+# config.yaml (see README §17). Env overrides below still win, so an
+# explicit OLLAMA_MODEL beats the preset's model.
+if [ -n "${CLAWY_PRESET}" ] && [ -f "${CONFIG_FILE}" ] && [ -w "${CONFIG_FILE}" ]; then
+    PYTHONPATH=/app python3 -m core.config --preset "${CLAWY_PRESET}"
+    apply_env_overrides
+fi
+
 # ── Step 4: wait for DISCORD_TOKEN (non-blocking) ─────────────────────
 # A token is "missing" if unset, empty, or still a known placeholder.
 is_placeholder_token() {

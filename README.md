@@ -38,7 +38,7 @@ costs, no data leaving your server.
 14. [Memory and database](#14-memory-and-database)
 15. [All admin commands](#15-all-admin-commands)
 16. [Full config reference](#16-full-config-reference)
-17. [Recommended Ollama models](#17-recommended-ollama-models)
+17. [Hardware presets](#17-hardware-presets)
 18. [File layout](#18-file-layout)
 19. [Troubleshooting](#19-troubleshooting)
 
@@ -1521,21 +1521,45 @@ OLLAMA_URL=http://localhost:11434
 
 ---
 
-## 17. Recommended Ollama models
+## 17. Hardware presets
 
-Pick the smallest model that holds character on your hardware. CPU-only setups
-should stay at 3B–4B. GPU users can comfortably go to 7B–8B and beyond.
+Pick the preset for your hardware — it sets the Ollama model and tuning
+(`num_ctx`, `num_predict`, `timeout_seconds`, threads, temperature) in one
+go. Presets only touch `ollama.*` / `llm.*`; guild, personas, moderation and
+gating are untouched.
 
-| Hardware                 | Suggested model       | Notes |
-|--------------------------|-----------------------|---|
-| CPU, ≤8 GB RAM           | `qwen3.5:4b`          | Default. Good quality/speed balance. |
-| CPU, 16 GB RAM           | `qwen3:4b`            | More coherent on long contexts. |
-| GPU, 8 GB VRAM           | `qwen3:8b`            | Best balance of personality and speed. |
-| GPU, 12+ GB VRAM         | `hermes3:8b` / `qwen3:14b` | Strong roleplay, slower on CPU. |
-| NAS GPU (TrueNAS)        | Strata: `qwen4-35b-a3b-gsq-rco-iq3_xxs` | OpenAI-compatible; set `LLM_BACKEND=strata` (see §3.1). |
+| Preset   | Hardware            | Model           | Context | Max tokens | Timeout |
+|----------|---------------------|-----------------|---------|------------|---------|
+| `cpu`    | CPU only, ≤8 GB RAM | `qwen3.5:2b`    | 2048    | 120        | 120 s   |
+| `gpu8`   | 8 GB VRAM           | `qwen3:8b`      | 8192    | 256        | 60 s    |
+| `gpu12`  | 12 GB VRAM          | `qwen3:14b`     | 16384   | 320        | 90 s    |
+| `gpu16`  | 16+ GB VRAM         | `qwen3:14b`     | 32768   | 512        | 120 s   |
 
-If a model frequently breaks character or refuses persona prompts, it's almost
-always the model's safety filter — try a different model. `!model <name>` swaps
+(`cpu` is the smallest possible working setup: 2B model, 2048-token context,
+4 threads, no thinking trace. Pull the model first: `ollama pull qwen3.5:2b`.)
+
+**How to select one** — any of these, env wins over the config key:
+
+```yaml
+# docker-compose / .env
+CLAWY_PRESET=gpu8
+```
+
+```yaml
+# config/config.yaml
+preset: "gpu8"
+```
+
+On container boot the entrypoint writes the preset's tuning into
+`config.yaml` (then env overrides like `OLLAMA_MODEL` still win), and
+local runs apply it in memory on load. No preset = the shipped defaults
+(`qwen3.5:4b`, 4096 ctx). To hand-tune after picking a preset, clear
+`CLAWY_PRESET` / `preset:` and edit `ollama.*` yourself.
+
+**16+ GB / NAS:** a Strata app on TrueNAS (`qwen4-35b-a3b-gsq-rco-iq3_xxs`)
+is the other good fit for big cards — see §3.1. If a model frequently
+breaks character or refuses persona prompts, it's almost always the
+model's safety filter — try a different model. `!model <name>` swaps
 for the session.
 
 ---

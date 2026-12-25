@@ -23,6 +23,9 @@ services:
       # Ollama location — see .env.example for host-vs-container guidance.
       - OLLAMA_URL=http://host.docker.internal:11434
 
+      # Hardware preset (cpu | gpu8 | gpu12 | gpu16, see README §17):
+      # - CLAWY_PRESET=cpu
+
       # Uncomment + fill in to configure entirely via compose:
       # - DISCORD_TOKEN=your-token-here
       # - GUILD_ID=0

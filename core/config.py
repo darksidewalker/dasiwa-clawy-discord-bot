@@ -150,6 +150,66 @@ def ensure_defaults(raw: Any) -> tuple[dict[str, Any], list[str]]:
     return raw, added
 
 
+# Hardware presets: tuning only (ollama.* / llm.*). Selected by env
+# CLAWY_PRESET or a `preset:` key in config.yaml; preset values win over
+# the file for the keys they set, everything else (guild, personas,
+# moderation, ...) is untouched. Ollama models must be pulled first.
+#
+# cpu   — smallest possible working setup (2B, 2048 ctx, CPU-friendly)
+# gpu8  — 8 GB VRAM (8B, 8192 ctx)
+# gpu12 — 12 GB VRAM (14B, 16384 ctx)
+# gpu16 — 16+ GB VRAM (14B, 32768 ctx; also good for Strata, see README)
+PRESETS: dict[str, dict[str, Any]] = {
+    "cpu": {
+        "llm": {"backend": "ollama"},
+        "ollama": {
+            "model": "qwen3.5:2b", "temperature": 0.75, "top_p": 0.95,
+            "top_k": 40, "num_ctx": 2048, "num_thread": 4,
+            "num_predict": 120, "timeout_seconds": 120, "think": False,
+        },
+    },
+    "gpu8": {
+        "llm": {"backend": "ollama"},
+        "ollama": {
+            "model": "qwen3:8b", "temperature": 0.85, "top_p": 0.95,
+            "top_k": 64, "num_ctx": 8192, "num_thread": 4,
+            "num_predict": 256, "timeout_seconds": 60, "think": False,
+        },
+    },
+    "gpu12": {
+        "llm": {"backend": "ollama"},
+        "ollama": {
+            "model": "qwen3:14b", "temperature": 0.85, "top_p": 0.95,
+            "top_k": 64, "num_ctx": 16384, "num_thread": 4,
+            "num_predict": 320, "timeout_seconds": 90, "think": False,
+        },
+    },
+    "gpu16": {
+        "llm": {"backend": "ollama"},
+        "ollama": {
+            "model": "qwen3:14b", "temperature": 0.9, "top_p": 0.95,
+            "top_k": 64, "num_ctx": 32768, "num_thread": 4,
+            "num_predict": 512, "timeout_seconds": 120, "think": False,
+        },
+    },
+}
+
+
+def apply_preset(raw: Any) -> str | None:
+    """Apply the selected preset (env CLAWY_PRESET > raw['preset']) to
+    *raw* in place. Returns the preset name, or None if none/invalid."""
+    name = os.environ.get("CLAWY_PRESET") or (raw.get("preset") if isinstance(raw, dict) else None)
+    name = str(name).strip().lower() if name else ""
+    if name not in PRESETS:
+        return None
+    for section, values in PRESETS[name].items():
+        if not isinstance(raw.get(section), dict):
+            raw[section] = {}
+        raw[section].update(values)
+    raw["preset"] = name
+    return name
+
+
 @dataclass
 class Config:
     raw: dict[str, Any] = field(default_factory=dict)
@@ -159,6 +219,7 @@ class Config:
     def load(cls) -> "Config":
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             raw = yaml.safe_load(f) or {}
+        apply_preset(raw)
         raw, _ = ensure_defaults(raw)  # in-memory only; entrypoint persists
         return cls(raw=raw)
 
@@ -166,6 +227,7 @@ class Config:
         """Re-read config.yaml from disk. Keeps runtime state untouched."""
         with open(CONFIG_PATH, "r", encoding="utf-8") as f:
             self.raw = yaml.safe_load(f) or {}
+        apply_preset(self.raw)
         self.raw, _ = ensure_defaults(self.raw)
 
     # ---- env ----
@@ -594,6 +656,40 @@ def _repair_cli() -> None:
     print(f"[clawy] config.yaml repaired, added: {', '.join(added)}")
 
 
+def _preset_cli(name: str) -> None:
+    """`python3 -m core.config --preset NAME`: write the preset's
+    ollama.*/llm.* tuning into config.yaml (entrypoint startup step).
+    Other sections are untouched."""
+    if name not in PRESETS:
+        print(f"[clawy] --preset: unknown preset {name!r} (choices: {', '.join(PRESETS)})")
+        return
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            raw = yaml.safe_load(f) or {}
+    except Exception as e:
+        print(f"[clawy] --preset: could not read {CONFIG_PATH} ({e})")
+        return
+    before = yaml.safe_dump(raw, sort_keys=False)
+    raw["preset"] = name
+    for section, values in PRESETS[name].items():
+        if not isinstance(raw.get(section), dict):
+            raw[section] = {}
+        raw[section].update(values)
+    if yaml.safe_dump(raw, sort_keys=False) == before:
+        print(f"[clawy] preset {name!r} already applied")
+        return
+    try:
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            yaml.safe_dump(raw, f, sort_keys=False, default_flow_style=False)
+    except Exception as e:
+        print(f"[clawy] --preset: config.yaml not writable ({e})")
+        return
+    print(f"[clawy] preset {name!r} applied (ollama/llm tuning)")
+
+
 if __name__ == "__main__":
-    if "--repair" in __import__("sys").argv:
+    _argv = __import__("sys").argv
+    if "--repair" in _argv:
         _repair_cli()
+    elif "--preset" in _argv:
+        _preset_cli(_argv[_argv.index("--preset") + 1] if _argv.index("--preset") + 1 < len(_argv) else "")
