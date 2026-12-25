@@ -45,6 +45,18 @@ def test_apply_preset_from_config_key_and_invalid_ignored(monkeypatch) -> None:
     assert apply_preset({}) is None
 
 
+def test_preset_does_not_clobber_strata_backend(monkeypatch) -> None:
+    monkeypatch.delenv("CLAWY_PRESET", raising=False)
+    monkeypatch.delenv("LLM_BACKEND", raising=False)
+    raw = {"preset": "gpu16", "llm": {"backend": "strata"}}
+    assert apply_preset(raw) == "gpu16"
+    assert raw["llm"]["backend"] == "strata"  # preset only tunes ollama.*
+    assert raw["ollama"]["model"] == "qwen3.6:35b-a3b"
+    # Env LLM_BACKEND still wins over the file (property, not apply_preset).
+    monkeypatch.setenv("LLM_BACKEND", "strata")
+    assert Config(raw=raw).backend == "strata"
+
+
 def test_load_applies_preset(monkeypatch, tmp_path) -> None:
     path = tmp_path / "config.yaml"
     path.write_text("guild_id: 7\npreset: gpu12\n", encoding="utf-8")

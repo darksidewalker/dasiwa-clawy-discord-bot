@@ -150,10 +150,13 @@ def ensure_defaults(raw: Any) -> tuple[dict[str, Any], list[str]]:
     return raw, added
 
 
-# Hardware presets: tuning only (ollama.* / llm.*). Selected by env
+# Hardware presets: Ollama tuning only. Selected by env
 # CLAWY_PRESET or a `preset:` key in config.yaml; preset values win over
 # the file for the keys they set, everything else (guild, personas,
-# moderation, ...) is untouched. Ollama models must be pulled first.
+# moderation, ...) is untouched. Presets never set llm.backend: with
+# Strata selected, the preset's temperature/top_k feed Strata as the
+# fallback and the model/context come from the strata app instead.
+# Ollama models must be pulled first.
 #
 # cpu   — smallest possible working setup (Qwen3.5 2B, 2048 ctx, CPU-friendly)
 # gpu8  — 8 GB VRAM (Qwen3.5 9B, 8192 ctx)
@@ -163,7 +166,6 @@ def ensure_defaults(raw: Any) -> tuple[dict[str, Any], list[str]]:
 # system RAM — budget 16-32 GB RAM for gpu12/gpu16.
 PRESETS: dict[str, dict[str, Any]] = {
     "cpu": {
-        "llm": {"backend": "ollama"},
         "ollama": {
             "model": "qwen3.5:2b", "temperature": 0.75, "top_p": 0.95,
             "top_k": 40, "num_ctx": 2048, "num_thread": 4,
@@ -171,7 +173,6 @@ PRESETS: dict[str, dict[str, Any]] = {
         },
     },
     "gpu8": {
-        "llm": {"backend": "ollama"},
         "ollama": {
             "model": "qwen3.5:9b", "temperature": 0.85, "top_p": 0.95,
             "top_k": 64, "num_ctx": 8192, "num_thread": 4,
@@ -179,7 +180,6 @@ PRESETS: dict[str, dict[str, Any]] = {
         },
     },
     "gpu12": {
-        "llm": {"backend": "ollama"},
         "ollama": {
             "model": "qwen3.6:27b-q4_K_M", "temperature": 0.85, "top_p": 0.95,
             "top_k": 64, "num_ctx": 16384, "num_thread": 4,
@@ -187,7 +187,6 @@ PRESETS: dict[str, dict[str, Any]] = {
         },
     },
     "gpu16": {
-        "llm": {"backend": "ollama"},
         "ollama": {
             "model": "qwen3.6:35b-a3b", "temperature": 0.9, "top_p": 0.95,
             "top_k": 64, "num_ctx": 32768, "num_thread": 4,

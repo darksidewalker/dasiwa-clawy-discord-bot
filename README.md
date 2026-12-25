@@ -1559,6 +1559,13 @@ local runs apply it in memory on load. No preset = the shipped defaults
 (`qwen3.5:4b`, 4096 ctx). To hand-tune after picking a preset, clear
 `CLAWY_PRESET` / `preset:` and edit `ollama.*` yourself.
 
+**With Strata:** presets never force `llm.backend`, so `LLM_BACKEND=strata`
+(plus a preset) works — the preset's temperature/top_k feed Strata as the
+fallback, while the model and context come from the strata app itself
+(`STRATA_MODEL`, server-side 131072 ctx). `num_ctx`/`num_predict` are
+Ollama-only; Strata floors `max_tokens` at 512 and defaults to a 180 s
+timeout.
+
 **16+ GB / NAS:** a Strata app on TrueNAS (`qwen4-35b-a3b-gsq-rco-iq3_xxs`)
 is the other good fit for big cards — see §3.1. If a model frequently
 breaks character or refuses persona prompts, it's almost always the
