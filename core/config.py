@@ -120,6 +120,40 @@ class Config:
             or "qwen4-35b-a3b-gsq-rco-iq3_xxs"
         )
 
+    # Per-request Strata variables (sent in _build_payload). The
+    # container-side variables (FAMILY, MODEL, CONTEXT, PARALLEL, KV,
+    # DRAFTING, VISION, API_KEY) are set on the strata app itself and
+    # only show up here as the model id / key / context ceiling.
+    @property
+    def strata_reasoning_effort(self) -> str | None:
+        """Explicit effort, or None to derive from the !think toggle:
+        think off -> 'none' (no reasoning tokens), on -> 'low'."""
+        v = os.environ.get("STRATA_REASONING_EFFORT") or self.raw.get("llm", {}).get("reasoning_effort")
+        if v is None:
+            return None
+        v = str(v).strip().lower()
+        return v if v in ("none", "off", "low", "medium", "high", "xhigh") else None
+
+    @property
+    def strata_top_k(self) -> int:
+        v = os.environ.get("STRATA_TOP_K") or self.raw.get("llm", {}).get("top_k")
+        return int(v) if v is not None else self.top_k
+
+    @property
+    def strata_temperature(self) -> float:
+        v = os.environ.get("STRATA_TEMPERATURE") or self.raw.get("llm", {}).get("temperature")
+        return float(v) if v is not None else self.temperature
+
+    @property
+    def strata_top_p(self) -> float:
+        v = os.environ.get("STRATA_TOP_P") or self.raw.get("llm", {}).get("top_p")
+        return float(v) if v is not None else self.top_p
+
+    @property
+    def strata_seed(self) -> int | None:
+        v = os.environ.get("STRATA_SEED") or self.raw.get("llm", {}).get("seed")
+        return int(v) if v is not None else None
+
     @property
     def llm_url(self) -> str:
         """Base URL of the active backend (for logs / !diag)."""
@@ -129,7 +163,7 @@ class Config:
     def llm_timeout(self) -> int:
         """Timeout for LLM calls. Strata loads lazily on first request
         (observed ~20 s), so it gets a longer default than Ollama."""
-        v = self.raw.get("llm", {}).get("timeout_seconds")
+        v = os.environ.get("LLM_TIMEOUT_SECONDS") or self.raw.get("llm", {}).get("timeout_seconds")
         if v is not None:
             return int(v)
         return 180 if self.backend != "ollama" else self.ollama_timeout

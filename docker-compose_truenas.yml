@@ -75,6 +75,8 @@ services:
       # - STRATA_URL=http://192.168.0.250:30081/v1
       # - STRATA_API_KEY=
       # - STRATA_MODEL=qwen4-35b-a3b-gsq-rco-iq3_xxs
+      # Optional per-request: STRATA_REASONING_EFFORT, STRATA_TOP_K,
+      # STRATA_TEMPERATURE, STRATA_TOP_P, STRATA_SEED, LLM_TIMEOUT_SECONDS
 
       # Bot mode: moderate_only | chat_and_moderate | chat_only
       # - BOT_MODE=chat_and_moderate

@@ -122,7 +122,9 @@ class StrataClient:
 
     Differences from Ollama, handled here so callers don't care:
     - /v1/chat/completions, `max_tokens` instead of num_predict
-    - no `think` flag / top_k / num_ctx (server-side: 131072 ctx)
+    - no `think` flag / num_ctx (server-side: 131072 ctx); the !think
+      toggle maps to `reasoning_effort` (off -> none, on -> low), and
+      `top_k` is sent as a request field
     - images as content parts with data: URLs, not a bare `images` list
     - reasoning comes back in `reasoning_content`, not inline
     - `max_tokens` counts reasoning tokens too, so the Ollama default
@@ -192,17 +194,26 @@ class StrataClient:
             user_msg: dict[str, object] = {"role": "user", "content": content}
         else:
             user_msg = {"role": "user", "content": user}
-        return {
+        payload: dict[str, object] = {
             "model": CFG.model,
             "stream": False,
-            "temperature": CFG.temperature,
-            "top_p": CFG.top_p,
+            "temperature": CFG.strata_temperature,
+            "top_p": CFG.strata_top_p,
+            "top_k": CFG.strata_top_k,
             "max_tokens": max(CFG.num_predict, 512),
             "messages": [
                 {"role": "system", "content": system},
                 user_msg,
             ],
         }
+        # Strata's reasoning knob: explicit STRATA_REASONING_EFFORT wins,
+        # otherwise mirror the !think toggle (off -> none, on -> low).
+        effort = CFG.strata_reasoning_effort or ("low" if CFG.think else "none")
+        if effort:
+            payload["reasoning_effort"] = effort
+        if CFG.strata_seed is not None:
+            payload["seed"] = CFG.strata_seed
+        return payload
 
     async def generate_text(self, system: str, user: str, images: list[str] | None = None) -> str | None:
         """Generate an ordinary text response without requiring structured output."""

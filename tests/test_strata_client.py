@@ -26,7 +26,10 @@ def test_strata_payload_is_openai_shape_and_floors_max_tokens() -> None:
     # would starve the answer, so Strata gets a 512 floor.
     assert payload["max_tokens"] >= 512
     assert "think" not in payload
-    assert "top_k" not in payload
+    assert isinstance(payload["top_k"], int)
+    # config.yaml default is think: false, so effort defaults to none.
+    assert payload["reasoning_effort"] == "none"
+    assert "seed" not in payload
 
 
 def test_strata_payload_converts_images_to_data_urls() -> None:
@@ -55,6 +58,34 @@ def test_strata_ssl_verify_defaults_off_for_lan_ca(monkeypatch) -> None:
     assert CFG.strata_ssl_verify is False
     monkeypatch.setenv("STRATA_SSL_VERIFY", "1")
     assert CFG.strata_ssl_verify is True
+
+
+def test_strata_request_variables_from_env(monkeypatch) -> None:
+    monkeypatch.setenv("STRATA_REASONING_EFFORT", "high")
+    monkeypatch.setenv("STRATA_TOP_K", "20")
+    monkeypatch.setenv("STRATA_TEMPERATURE", "0.2")
+    monkeypatch.setenv("STRATA_TOP_P", "0.9")
+    monkeypatch.setenv("STRATA_SEED", "42")
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "99")
+    payload = StrataClient._build_payload("system", "user")
+    assert payload["reasoning_effort"] == "high"
+    assert payload["top_k"] == 20
+    assert payload["temperature"] == 0.2
+    assert payload["top_p"] == 0.9
+    assert payload["seed"] == 42
+    assert CFG.llm_timeout == 99
+
+
+def test_think_toggle_maps_to_reasoning_effort(monkeypatch) -> None:
+    monkeypatch.delenv("STRATA_REASONING_EFFORT", raising=False)
+    original = CFG.state.think_override
+    try:
+        CFG.state.think_override = True
+        assert StrataClient._build_payload("s", "u")["reasoning_effort"] == "low"
+        CFG.state.think_override = False
+        assert StrataClient._build_payload("s", "u")["reasoning_effort"] == "none"
+    finally:
+        CFG.state.think_override = original
 
 
 def test_backend_strata_selects_strata_client_and_model(monkeypatch) -> None:
